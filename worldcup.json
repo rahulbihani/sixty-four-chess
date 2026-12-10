@@ -1,0 +1,140 @@
+[
+ {
+  "id": "wc2021",
+  "cat": "k",
+  "kind": "k",
+  "label": "2021",
+  "place": "Sochi",
+  "file": "wc/wc2021.json",
+  "rounds": 8,
+  "players": 206,
+  "count": 587,
+  "final": {
+   "w": "Duda, Jan-Krzysztof",
+   "l": "Karjakin, Sergey",
+   "cl": [
+    1.5,
+    0.5
+   ],
+   "tb": null
+  },
+  "third": "Carlsen, Magnus"
+ },
+ {
+  "id": "wc2023",
+  "cat": "k",
+  "kind": "k",
+  "label": "2023",
+  "place": "Baku",
+  "file": "wc/wc2023.json",
+  "rounds": 8,
+  "players": 206,
+  "count": 676,
+  "final": {
+   "w": "Carlsen, Magnus",
+   "l": "Praggnanandhaa, R",
+   "cl": [
+    1,
+    1
+   ],
+   "tb": [
+    1.5,
+    0.5
+   ]
+  },
+  "third": "Caruana, Fabiano"
+ },
+ {
+  "id": "wc2025",
+  "cat": "k",
+  "kind": "k",
+  "label": "2025",
+  "place": "Goa",
+  "file": "wc/wc2025.json",
+  "rounds": 8,
+  "players": 206,
+  "count": 660,
+  "final": {
+   "w": "Sindarov, Javokhir",
+   "l": "Wei, Yi",
+   "cl": [
+    1,
+    1
+   ],
+   "tb": [
+    1.5,
+    0.5
+   ]
+  },
+  "third": "Esipenko, Andrey"
+ },
+ {
+  "id": "ww2021",
+  "cat": "k",
+  "kind": "k",
+  "label": "2021 Women's",
+  "place": "Sochi",
+  "file": "wc/ww2021.json",
+  "rounds": 7,
+  "players": 101,
+  "count": 287,
+  "final": {
+   "w": "Kosteniuk, Alexandra",
+   "l": "Goryachkina, Aleksandra",
+   "cl": [
+    1.5,
+    0.5
+   ],
+   "tb": null
+  },
+  "third": "Tan, Zhongyi"
+ },
+ {
+  "id": "ww2023",
+  "cat": "k",
+  "kind": "k",
+  "label": "2023 Women's",
+  "place": "Baku",
+  "file": "wc/ww2023.json",
+  "rounds": 7,
+  "players": 102,
+  "count": 290,
+  "final": {
+   "w": "Goryachkina, Aleksandra",
+   "l": "Salimova, Nurgyul",
+   "cl": [
+    1,
+    1
+   ],
+   "tb": [
+    1.5,
+    0.5
+   ]
+  },
+  "third": "Muzychuk, Anna"
+ },
+ {
+  "id": "ww2025",
+  "cat": "k",
+  "kind": "k",
+  "label": "2025 Women's",
+  "place": "Batumi",
+  "file": "wc/ww2025.json",
+  "rounds": 7,
+  "players": 107,
+  "count": 332,
+  "final": {
+   "w": "Deshmukh, Divya",
+   "l": "Koneru, Humpy",
+   "cl": [
+    1,
+    1
+   ],
+   "tb": [
+    1.5,
+    0.5
+   ]
+  },
+  "third": "Tan, Zhongyi"
+ }
+]

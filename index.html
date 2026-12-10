@@ -1,0 +1,1939 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sixty-Four Chess</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE  occasion: a game, warm and focused, like a private club's games room
+   IDEA   a rosewood-and-ivory tournament board on an oxblood leather table, brass-free, coral pointer
+   PICTURE the live board itself, as large as the screen allows, players and clocks at its edges
+   COLOUR oxblood ground #23131a, ivory ink, rosewood/ivory squares, coral #ff8a5b for what matters
+   TYPE   Outfit 600 for names, clocks, titles; Inter for everything else
+   LAYOUT laptop: board left, moves and controls right; phone: title, board with players, controls, moves */
+:root{color-scheme:dark;--bg:#23131a;--panel:#321d26;--panel2:#3d2530;--line:#55343f;--ink:#f7ede6;--mute:#c9b1aa;--acc:#ff8a5b;--accInk:#2a0f08;--sel:#5a3a46;--selRing:rgb(247 237 230/.35);--rc:10px;--rk:12px;--gap:10px;--lt:#efe3cb;--dk:#b06d55;--sz:560px}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}
+h1,h2,.nm,.clk{font-family:Outfit,Inter,sans-serif}
+.top{display:flex;align-items:center;gap:12px;padding:10px max(16px,3vw);border-bottom:1px solid var(--line)}
+.top h1{font-size:24px;font-weight:700;margin:0;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;white-space:nowrap;flex:none}
+.top .btn{white-space:nowrap;flex:none}
+.top h1 svg{width:30px;height:30px;color:var(--acc);stroke:var(--accInk);stroke-width:1.5;--dt:var(--accInk)}
+.top .sum{color:var(--mute);font-size:14px;margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btn{background:var(--panel2);border:0;border-radius:var(--rc);min-height:44px;padding:0 14px;font-weight:600;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn:hover{background:var(--sel)}
+.btn.pri{background:var(--acc);color:var(--accInk)}
+.btn.pri:hover{filter:brightness(1.07)}
+.btn:disabled,.btn.pri:disabled{background:none;box-shadow:inset 0 0 0 1px var(--line);color:rgb(201 177 170/.55);cursor:default;filter:none}
+.btn[hidden],.rprog[hidden]{display:none}
+.app{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(16px,2.5vw,32px);padding:clamp(12px,2vw,24px) max(16px,3vw);max-width:1240px;margin:0 auto}
+.stage{display:flex;flex-direction:column;gap:8px;width:calc(var(--sz) + 22px)}
+.brow{display:flex;gap:8px;align-items:stretch}
+.pl{padding-left:22px}
+.ebar{width:14px;height:var(--sz);border-radius:4px;background:#120a0d;position:relative;overflow:hidden;flex:none;box-shadow:0 0 0 1px var(--line)}
+.ebar i{position:absolute;left:0;right:0;bottom:0;height:50%;background:#fbf6ec;transition:height .35s}
+.ebar.flip i{bottom:auto;top:0}
+.ebar.off{visibility:hidden}
+.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+.pl{display:flex;align-items:center;gap:10px;min-height:48px}
+.av{width:40px;height:40px;border-radius:8px;background:var(--panel2);display:grid;place-items:center;flex:none}
+.av svg{width:32px;height:32px}
+.who{flex:1;display:flex;flex-direction:column;line-height:1.2}
+.nm{font-weight:600;font-size:16px}
+.cap{display:flex;align-items:center;min-height:20px;color:var(--mute);font-size:13px}
+.cap svg{width:18px;height:18px;margin-right:-5px}
+.cap b{margin-left:9px;font-weight:600}
+.clk{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;background:var(--panel);border-radius:8px;padding:4px 12px;min-width:104px;text-align:right;color:var(--mute)}
+.clk.on{background:var(--ink);color:var(--bg)}
+.clk.low{background:#e0435a;color:#fff}
+.clk[hidden]{display:none}
+.bwrap{position:relative;width:var(--sz);height:var(--sz);border-radius:6px;overflow:hidden;box-shadow:0 0 0 6px #160b10,0 18px 40px #0008}
+.board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+.sq{position:relative;background:var(--lt)}
+.sq.d{background:var(--dk)}
+.sq.last::before,.sq.sel::before,.sq.hint::before{content:"";position:absolute;inset:0;background:rgb(255 200 70/.42)}
+.sq.sel::before{background:rgb(255 138 91/.6)}
+.sq.hint::before{background:none;box-shadow:inset 0 0 0 4px #3fb6ff}
+.sq.chk{background-image:radial-gradient(circle,#ff3b4a 0,#ff3b4ab0 30%,transparent 72%)}
+.sq.dot::after{content:"";position:absolute;left:35%;top:35%;width:30%;height:30%;border-radius:50%;background:rgb(35 19 26/.3)}
+.sq.ring::after{content:"";position:absolute;inset:4%;border-radius:50%;box-shadow:inset 0 0 0 calc(var(--sz)/80) rgb(35 19 26/.32)}
+.sq svg{position:absolute;inset:3%;width:94%;height:94%;z-index:1;pointer-events:none}
+.sq svg.lift{opacity:.3}
+.co{position:absolute;font:600 clamp(9px,calc(var(--sz)/48),13px)/1 Inter,sans-serif;z-index:2;pointer-events:none}
+.co.f{right:5%;bottom:4%}.co.r{left:5%;top:5%}
+.sq .co{color:var(--dk)}.sq.d .co{color:var(--lt)}
+.ghost{position:fixed;pointer-events:none;z-index:50;width:calc(var(--sz)/8*1.1);height:calc(var(--sz)/8*1.1);transform:translate(-50%,-50%);filter:drop-shadow(0 6px 6px #0007)}
+.pc{stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+.pc.w{color:#fbf6ec;stroke:#2b1b14;--dt:#2b1b14}
+.pc.b{color:#2f211d;stroke:#0f0807;--dt:#f1e2d0}
+.ov{position:absolute;inset:0;background:rgb(22 11 16/.72);display:grid;place-items:center;z-index:5}
+.ov[hidden]{display:none}
+.promo{display:flex;gap:8px;background:var(--panel);padding:12px;border-radius:12px}
+.promo button{width:calc(var(--sz)/8);height:calc(var(--sz)/8);min-width:52px;min-height:52px;background:var(--lt);border:0;border-radius:8px;padding:4px}
+.promo button:hover{background:#fff}
+.promo svg{width:100%;height:100%}
+.side{display:flex;flex-direction:column;gap:var(--gap);min-height:0;max-height:calc(var(--sz) + 112px)}
+.status{padding:2px 2px 4px}
+.status h2{margin:0;font-size:24px;font-weight:600;line-height:1.15;letter-spacing:-.01em}
+.status p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.status p:empty{display:none}
+.moves{background:var(--panel);border-radius:var(--rk);flex:1;min-height:140px;overflow-y:auto;padding:6px}
+.moves ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:auto 1fr 1fr;font-variant-numeric:tabular-nums}
+.moves li{display:contents}
+.moves .n{color:var(--mute);padding:6px 10px 6px 8px;font-size:14px;text-align:right}
+.moves button{background:none;border:0;border-radius:6px;text-align:left;padding:5px 10px;font-weight:500;min-height:34px}
+.moves button:hover{background:var(--panel2)}
+.moves button.cur{background:var(--sel);color:var(--ink);font-weight:600}
+.ann{font-style:normal;font-weight:700;margin-left:3px}
+.ann.blunder{color:#ff6b7d}.ann.mistake{color:#ffa552}.ann.inaccuracy{color:#f2d45c}
+.review{background:var(--panel);border-radius:var(--rk);padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.review[hidden]{display:none}
+.racc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.racc div{display:flex;flex-direction:column}
+.racc span{color:var(--mute);font-size:13px}
+.racc b{font:600 26px/1.1 Outfit,Inter,sans-serif;font-variant-numeric:tabular-nums}
+.graph{position:relative;height:84px;border-radius:8px;overflow:hidden;background:#120a0d;cursor:pointer}
+.graph svg{position:absolute;inset:0;width:100%;height:100%}
+.rprog{height:8px;border-radius:4px;background:var(--panel2);overflow:hidden}
+.rprog i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+.rcount{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.rcount td{padding:2px 0}.rcount td+td{text-align:right;width:4.5em}
+.rcount th{font-weight:500;color:var(--mute);text-align:right;font-size:13px}.rcount th:first-child{text-align:left}
+.rnote{margin:0;font-size:15px;line-height:1.4}
+.rnote b{font-weight:600}
+.rsrc{margin:0;color:var(--mute);font-size:13px}
+.rnote .ev{color:var(--mute);font-size:13px}
+.dlg.rep{width:min(680px,100%)}
+.rephd{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:-22px;margin:-22px -22px 0;padding:16px 22px 10px;background:var(--panel);z-index:1}
+.rephd h2{margin:0}
+.rep p{margin:0 0 10px;line-height:1.5}
+.rep ul{margin:0 0 10px;padding-left:20px;line-height:1.5}.rep li{margin-bottom:6px}
+.km{display:flex;flex-direction:column;gap:6px}
+.km button{text-align:left;background:var(--panel2);border:0;border-radius:var(--rc);padding:8px 12px;color:var(--ink);font:inherit;font-size:14px;min-height:48px;line-height:1.4}
+.km button:hover{background:var(--sel)}.km button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.km small{display:block;color:var(--mute);font-size:12px;font-weight:600}
+.rst{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;margin-bottom:12px}
+.rst td,.rst th{padding:6px 0;border-bottom:1px solid var(--line)}.rst td+td,.rst th+th{text-align:right;padding-left:12px}
+.rst th{color:var(--mute);font-weight:500;font-size:13px}
+.rep .gl{color:var(--mute);font-size:13px}
+.rsrc a{color:var(--acc)}
+.moves .empty{color:var(--mute);padding:10px;font-size:14px}
+.nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.acts .btn,.nav .btn{padding:0 6px;font-size:14px}
+.mask{position:fixed;inset:0;background:rgb(10 4 7/.66);display:grid;place-items:center;z-index:40;padding:16px}
+.mask[hidden]{display:none}
+.dlg{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;width:min(460px,100%);max-height:calc(100% - 16px);overflow-y:auto;box-shadow:0 30px 60px #000a}
+.dlg h2{margin:0 0 6px;font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.dlg .sub{color:var(--mute);margin:0 0 16px}
+.dlg h3{font-size:14px;font-weight:600;color:var(--mute);margin:16px 0 8px}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0}
+.seg span{display:flex;flex-direction:column;justify-content:center;min-height:44px;padding:6px 10px;border:0;border-radius:var(--rc);background:var(--panel2);font-weight:600;font-size:15px;line-height:1.2;cursor:pointer}
+.seg span small{font-weight:400;color:var(--mute);font-size:13px}
+.seg input:checked+span{background:var(--sel);box-shadow:inset 0 0 0 1px var(--selRing);color:var(--ink)}
+.seg input:checked+span small{color:var(--ink)}
+.seg input:disabled+span{opacity:.45;cursor:not-allowed}
+.fsel[hidden]{display:none}
+#msK{grid-template-columns:repeat(2,1fr)}
+.row{display:flex;gap:8px;margin-top:20px;flex-wrap:wrap}
+.row .btn{flex:1}
+#tcs{grid-template-columns:repeat(3,minmax(0,1fr))}
+textarea{width:100%;height:140px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;font:14px/1.4 ui-monospace,monospace;padding:8px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;z-index:60;transition:opacity .2s}
+.toast[hidden]{display:block;opacity:0;pointer-events:none}
+.tabs{display:flex;gap:4px;background:var(--panel);border-radius:12px;padding:4px}
+.tabs a{color:var(--mute);text-decoration:none;font-weight:600;font-size:15px;padding:0 15px;white-space:nowrap;min-height:40px;display:flex;align-items:center;border-radius:9px}
+.tabs a:hover{color:var(--ink)}
+.tabs a[aria-current=page]{background:var(--sel);color:var(--ink)}
+.tabs a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.sq.bad::before{content:"";position:absolute;inset:0;background:rgb(224 67 90/.6)}
+.sq.good::before{content:"";position:absolute;inset:0;background:rgb(92 185 122/.55)}
+body.pz .play,body:not(.pz) .puzonly,body.ms .play,body:not(.ms) .msonly,body.pz .pl{display:none}
+body.pz .ebar,body.ms .ebar{visibility:hidden}
+.mst{display:flex;flex-direction:column;gap:var(--gap);min-height:0}
+.mcard{background:var(--panel);border-radius:var(--rk);padding:12px 16px;font-size:14px;color:var(--mute)}
+.mcard b{color:var(--ink);font-weight:600}
+.msrow{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:6px}
+.fsel{width:100%;min-height:44px;background:var(--panel2);color:var(--ink);border:0;border-radius:var(--rc);padding:0 10px;font:inherit;font-size:15px;font-weight:600}
+.fsel:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.mst .moves{min-height:110px}
+.mst .chips button{min-height:38px;padding:0 12px}
+.moves button.ok{color:#7fd69a}.moves button.no{color:#ff9a9a}
+.moves button.cur.ok,.moves button.cur.no{color:var(--accInk)}
+.puz{display:flex;flex-direction:column;gap:12px}
+.pstat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--panel);border-radius:var(--rk)}
+.pstat div{padding:10px 14px;display:flex;flex-direction:column}
+.pstat div+div{box-shadow:inset 1px 0 0 var(--line)}
+.pstat b{font:600 28px/1.1 Outfit,Inter,sans-serif;font-variant-numeric:tabular-nums}
+.pstat span{color:var(--mute);font-size:13px}
+.delta{font-weight:600;font-style:normal}.delta.up{color:#7fd69a}.delta.dn{color:#ff9a9a}
+.pcard{background:var(--panel);border-radius:var(--rk);padding:12px 16px;color:var(--mute);font-size:14px}
+.pcard p{margin:0 0 10px}
+.hist{display:flex;gap:4px;flex-wrap:wrap;min-height:22px}
+.hist i{width:22px;height:22px;border-radius:5px;background:var(--panel2)}
+.hist i.ok{background:#5cb97a}.hist i.no{background:#e0435a}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{background:var(--panel2);border:0;border-radius:999px;min-height:40px;padding:0 14px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.chips button:hover{background:var(--sel)}
+.chips button small{color:var(--mute);font-weight:500;font-size:13px;font-variant-numeric:tabular-nums}
+.chips button[aria-pressed=true]{background:var(--sel);box-shadow:inset 0 0 0 1px var(--selRing);color:var(--ink)}
+.chips button[aria-pressed=true] small{color:var(--ink)}
+.chips button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.pacts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+body.op .play,body:not(.op) .oponly,body.op .pl{display:none}
+body.op .ebar{visibility:hidden}
+.olist{position:relative;flex:none;display:flex;flex-direction:column;gap:2px;background:var(--panel);border-radius:var(--rk);padding:6px;max-height:208px;overflow-y:auto}
+.olist p{margin:4px 10px 2px;color:var(--mute);font-size:12px}
+.oponly .moves{min-height:72px}
+.olist button{display:grid;grid-template-columns:26px minmax(0,1fr) auto;align-items:center;gap:8px;text-align:left;background:none;border:0;border-radius:8px;padding:6px 10px;min-height:48px;color:var(--ink);font:inherit}
+.olist button:hover{background:var(--panel2)}
+.olist button[aria-pressed=true]{background:var(--sel);box-shadow:inset 0 0 0 1px var(--selRing)}
+.olist button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.olist .rk{font:600 16px/1 Outfit,Inter,sans-serif;color:var(--mute);text-align:right;font-variant-numeric:tabular-nums}
+.olist .nm{font-weight:600;font-size:15px;line-height:1.2}
+.olist small{display:block;color:var(--mute);font-size:12px;font-weight:400;margin-top:2px}
+.olist .pr{color:var(--mute);font-size:12px;text-align:right;line-height:1.3}
+body.eg .play,body:not(.eg) .egonly,body.eg .pl{display:none}
+body.tx .play,body:not(.tx) .txonly,body.tx .pl{display:none}
+body.tx .ebar{visibility:hidden}
+.txonly .olist{max-height:172px}
+.olist p a,.pcard a{color:var(--acc)}
+body.eg .ebar{visibility:hidden}
+.egonly .moves{min-height:64px}.egonly .olist{max-height:164px}
+.olist .kh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:8px 10px 2px;font-size:13px;font-weight:700}
+.olist .kh:first-child{margin-top:4px}
+.olist .kh small{display:inline;margin:0}
+@media(max-width:1120px){.top .sum{display:none}.top .btn{margin-left:auto}}
+@media(max-width:1000px){.tabs a{padding:0 11px}}
+@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr);justify-items:center}.side{width:calc(var(--sz) + 22px);max-height:none}.moves{max-height:260px}.top .sum{display:none}.top .btn{margin-left:auto}.puz,.mst{width:var(--sz)}}
+@media(max-width:520px){.tabs a{padding:0 10px;font-size:14px}.top h1 span{display:none}}
+@media(max-width:440px){.top{gap:8px}.tabs{flex:1;gap:2px;min-width:0;flex-wrap:wrap}.tabs a{flex:1 1 30%;justify-content:center;padding:0 4px;font-size:13px;min-height:36px}}
+@media(max-width:400px){.top h1{display:none}}
+@media(max-width:420px){.msrow{grid-template-columns:minmax(0,1fr)}.clk{font-size:20px;min-width:86px}.top h1{font-size:20px}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="base" viewBox="0 0 45 45"><rect x="9.5" y="35.5" width="26" height="4.5" rx="1.8" fill="currentColor"/></symbol>
+  <symbol id="p" viewBox="0 0 45 45"><g fill="currentColor"><path d="M15 35.5c0-6 2.5-9.5 5-11.5h5c2.5 2 5 5.5 5 11.5z"/><path d="M17.5 24.5h10l-1.2-3h-7.6z"/><circle cx="22.5" cy="15.5" r="5.5"/></g><use href="#base"/></symbol>
+  <symbol id="r" viewBox="0 0 45 45"><g fill="currentColor"><path d="M15 35.5l1.5-17h12l1.5 17z"/><path d="M13 18.5h19l-1.5-3h-16z"/><path d="M13 15.5v-6h4v3h3.5v-3h4v3H28v-3h4v6z"/></g><path d="M17 23h11M16.6 30h11.8" style="fill:none;stroke:var(--dt)"/><use href="#base"/></symbol>
+  <symbol id="b" viewBox="0 0 45 45"><g fill="currentColor"><path d="M15.5 35.5c1-4 2.5-6.5 4-8h6c1.5 1.5 3 4 4 8z"/><rect x="16" y="24.5" width="13" height="3.5" rx="1.5"/><path d="M22.5 7.5c-5 3.5-7.5 8.5-6.5 13.5.4 2 1.5 3.5 1.5 3.5h10s1.1-1.5 1.5-3.5c1-5-1.5-10-6.5-13.5z"/><circle cx="22.5" cy="6" r="2.2"/></g><path d="M25.5 12l-4.5 5.5" style="fill:none;stroke:var(--dt)"/><use href="#base"/></symbol>
+  <symbol id="n" viewBox="0 0 45 45"><path fill="currentColor" d="M13 35.5c0-6 2-9.5 6-13-1.5.2-3.5 1-5.5 2.5-1.5 1-3.5.2-3.6-1.6-.1-1.5.8-2.6 2-3.6 3-2.5 5-5 6-8.5l1-3.3 2.6 2.6c6.5.5 11.5 6 11.5 15v9.9z"/><circle cx="16.8" cy="15.6" r="1.3" style="fill:var(--dt);stroke:none"/><path d="M26.5 12.5c2.2 3 3.4 7 3.4 12" style="fill:none;stroke:var(--dt)"/><use href="#base"/></symbol>
+  <symbol id="q" viewBox="0 0 45 45"><g fill="currentColor"><path d="M14 35.5c.5-4 1.5-6 3-7.5h11c1.5 1.5 2.5 3.5 3 7.5z"/><path d="M11 13l4.5 15h14L34 13l-5.5 7-.5-10.5-3.5 9-2-11-2 11-3.5-9-.5 10.5z"/><circle cx="11" cy="12" r="2"/><circle cx="17" cy="9" r="2"/><circle cx="22.5" cy="7" r="2"/><circle cx="28" cy="9" r="2"/><circle cx="34" cy="12" r="2"/></g><path d="M17 24.5h11" style="fill:none;stroke:var(--dt)"/><use href="#base"/></symbol>
+  <symbol id="k" viewBox="0 0 45 45"><g fill="currentColor"><path d="M14 35.5c.5-4 1.5-6 3-7.5h11c1.5 1.5 2.5 3.5 3 7.5z"/><path d="M15 28c-3-4-4-9 0-11.5 3-2 6 .5 7.5 3.5 1.5-3 4.5-5.5 7.5-3.5 4 2.5 3 7.5 0 11.5z"/><path d="M21 3.5h3v3h3v3h-3v6h-3v-6h-3v-3h3z"/></g><path d="M17 24.5h11" style="fill:none;stroke:var(--dt)"/><use href="#base"/></symbol>
+</svg>
+
+<header class="top">
+  <h1><svg viewBox="0 0 45 45"><use href="#n"/></svg><span>Sixty-Four</span></h1>
+  <nav class="tabs" aria-label="Sections"><a href="#play" id="tPlay" aria-current="page">Play</a><a href="#puzzles" id="tPuz">Puzzles</a><a href="#tactics" id="tTx">Tactics</a><a href="#masters" id="tMs">Masters</a><a href="#openings" id="tOp">Openings</a><a href="#endgames" id="tEg">Endgames</a></nav>
+  <span class="sum" id="sum"></span>
+  <button class="btn pri play" id="bNew">New game</button>
+</header>
+
+<main class="app">
+  <section class="stage" id="stage">
+    <div class="pl" id="plTop"></div>
+    <div class="brow">
+      <div class="ebar off" id="ebar" aria-hidden="true"><i></i></div>
+      <div class="bwrap">
+        <div class="board" id="board" aria-label="Chess board"></div>
+        <svg class="arrows" id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg>
+        <div class="ov" id="promo" hidden><div class="promo" id="promoBox"></div></div>
+      </div>
+    </div>
+    <div class="pl" id="plBot"></div>
+  </section>
+  <aside class="side">
+    <div class="status play"><h2 id="stT">Loading…</h2><p id="stP"></p></div>
+    <button class="btn pri play" id="bAn" hidden>Analyze game</button>
+    <div class="review play" id="rev" hidden>
+      <div class="racc"><div><span id="aWn">White accuracy</span><b id="aW">…</b></div><div><span id="aBn">Black accuracy</span><b id="aB">…</b></div></div>
+      <div class="graph" id="graph" title="Click to jump to a move"><svg id="gsvg"></svg></div>
+      <div class="rprog" id="rprog"><i id="rbar"></i></div>
+      <table class="rcount" id="rcount"></table>
+      <p class="rnote" id="rnote"></p>
+      <button class="btn pri" id="bRep" hidden>Full game report</button>
+      <p class="rsrc" id="rsrc"></p>
+    </div>
+    <div class="moves play" id="moves"></div>
+    <div class="nav play">
+      <button class="btn" id="nFirst" aria-label="First move">|&lsaquo;</button>
+      <button class="btn" id="nPrev" aria-label="Previous move">&lsaquo;</button>
+      <button class="btn" id="nNext" aria-label="Next move">&rsaquo;</button>
+      <button class="btn" id="nLast" aria-label="Latest move">&rsaquo;|</button>
+    </div>
+    <div class="acts play">
+      <button class="btn" id="bUndo">Undo</button>
+      <button class="btn" id="bHint">Hint</button>
+      <button class="btn" id="bFlip">Flip</button>
+      <button class="btn" id="bDraw">Offer draw</button>
+      <button class="btn" id="bResign">Resign</button>
+      <button class="btn" id="bPgn">Copy PGN</button>
+    </div>
+    <div class="puz puzonly">
+      <div class="status"><h2 id="pzT">Loading puzzles…</h2><p id="pzP"></p></div>
+      <div class="chips" id="pzF" role="group" aria-label="Puzzle theme"></div>
+      <div class="pstat">
+        <div><b id="pzR">1200</b><span>Your rating <em class="delta" id="pzD"></em></span></div>
+        <div><b id="pzS">0</b><span>Solved</span></div>
+        <div><b id="pzK">0</b><span>Streak</span></div>
+      </div>
+      <div class="pcard"><p id="pzI"></p><div class="hist" id="pzH" aria-label="Recent results"></div></div>
+      <div class="pacts">
+        <button class="btn" id="pzHint">Hint</button>
+        <button class="btn" id="pzSol">Show solution</button>
+        <button class="btn" id="pzRetry">Retry</button>
+        <button class="btn pri" id="pzNext">Next puzzle</button>
+      </div>
+    </div>
+    <div class="mst msonly">
+      <div class="status"><h2 id="msT">Loading games…</h2><p id="msP"></p></div>
+      <div class="seg" id="msK" role="radiogroup" aria-label="Category"><label><input type="radio" name="mscat" value="o"><span>Open</span></label><label><input type="radio" name="mscat" value="w"><span>Women's</span></label><label><input type="radio" name="mscat" value="c"><span>Candidates</span></label><label><input type="radio" name="mscat" value="k"><span>World Cup</span></label></div>
+      <div class="chips" id="msM" role="group" aria-label="Event"></div>
+      <div class="mcard" id="msC"></div>
+      <select class="fsel" id="msOp" aria-label="Opening"></select>
+      <select class="fsel" id="msRd" aria-label="Round" hidden></select>
+      <select class="fsel" id="msG" aria-label="Game"></select>
+      <div class="msrow"><select class="fsel" id="msSide" aria-label="Side whose moves you guess"></select><select class="fsel" id="msFrom" aria-label="Start from move"><option value="1">From move 1</option><option value="10">From move 10</option><option value="20">From move 20</option></select></div>
+      <div class="pstat">
+        <div><b id="msR">0</b><span id="msRl">Found first try</span></div>
+        <div><b id="msPct">–</b><span>Score</span></div>
+        <div><b id="msB">–</b><span>Best, this side</span></div>
+      </div>
+      <div class="moves" id="msMv"></div>
+      <div class="nav">
+        <button class="btn" id="msN0" aria-label="First move">|&lsaquo;</button>
+        <button class="btn" id="msN1" aria-label="Previous move">&lsaquo;</button>
+        <button class="btn" id="msN2" aria-label="Next move">&rsaquo;</button>
+        <button class="btn" id="msN3" aria-label="Last move">&rsaquo;|</button>
+      </div>
+      <div class="pacts">
+        <button class="btn" id="msHint">Hint</button>
+        <button class="btn" id="msShow">Show move</button>
+        <button class="btn" id="msRe">Restart</button>
+        <button class="btn pri" id="msNx">Next game</button>
+      </div>
+    </div>
+    <div class="mst oponly">
+      <div class="status"><h2 id="opT">Loading openings…</h2><p id="opP"></p></div>
+      <div class="seg" id="opSide" role="radiogroup" aria-label="Which side's openings"><label><input type="radio" name="opside" value="w"><span>White's top 10</span></label><label><input type="radio" name="opside" value="b"><span>Black's top 10</span></label></div>
+      <div class="olist" id="opL" role="group" aria-label="Top 10 openings for this side, most played first"></div>
+      <div class="mcard" id="opC"></div>
+      <div class="pstat">
+        <div><b id="opR">0</b><span>Found first try</span></div>
+        <div><b id="opPct">–</b><span>Score</span></div>
+        <div><b id="opB">–</b><span>Best, this side</span></div>
+      </div>
+      <div class="moves" id="opMv"></div>
+      <div class="pacts">
+        <button class="btn" id="opHint">Hint</button>
+        <button class="btn" id="opShow">Show move</button>
+        <button class="btn" id="opRe">Practise again</button>
+        <button class="btn pri" id="opNx">Next opening</button>
+      </div>
+    </div>
+    <div class="mst txonly">
+      <div class="status"><h2 id="txT">Loading tactics…</h2><p id="txP"></p></div>
+      <div class="olist" id="txL" role="group" aria-label="Tactics lessons"></div>
+      <select class="fsel" id="txV" aria-label="Level"></select>
+      <div class="mcard" id="txC"></div>
+      <div class="pstat">
+        <div><b id="txN">–</b><span id="txNl">Puzzle</span></div>
+        <div><b id="txR">–</b><span>Rating</span></div>
+        <div><b id="txS">–</b><span>Solved, this tactic</span></div>
+      </div>
+      <p class="rsrc" id="txI"></p>
+      <div class="pacts">
+        <button class="btn" id="txHint">Hint</button>
+        <button class="btn" id="txSol">Show solution</button>
+        <button class="btn" id="txRe">Retry</button>
+        <button class="btn pri" id="txNx">Next puzzle</button>
+      </div>
+    </div>
+    <div class="mst egonly">
+      <div class="status"><h2 id="egT">Loading endgames…</h2><p id="egP"></p></div>
+      <div class="olist" id="egL" role="group" aria-label="Endgame drills, most common kind first"></div>
+      <div class="mcard" id="egC"></div>
+      <div class="pstat">
+        <div><b id="egU">–</b><span>Your moves</span></div>
+        <div><b id="egS">–</b><span>Drills solved</span></div>
+        <div><b id="egN">–</b><span>Tries, this drill</span></div>
+      </div>
+      <div class="moves" id="egMv"></div>
+      <div class="pacts">
+        <button class="btn" id="egHint">Hint</button>
+        <button class="btn" id="egBack">Take back</button>
+        <button class="btn" id="egRe">Restart</button>
+        <button class="btn pri" id="egNx">Next drill</button>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<div class="mask" id="mNew" hidden>
+  <form class="dlg" id="fNew">
+    <h2>New game</h2>
+    <p class="sub">Play the computer or a friend on this device.</p>
+    <h3>Opponent</h3>
+    <div class="seg"><label><input type="radio" name="mode" value="bot" checked><span>Computer</span></label><label><input type="radio" name="mode" value="local"><span>Friend, same screen</span></label></div>
+    <div id="botOpts">
+      <h3>Computer strength</h3>
+      <div class="seg" id="lvls"></div>
+      <h3>You play</h3>
+      <div class="seg"><label><input type="radio" name="side" value="w" checked><span>White</span></label><label><input type="radio" name="side" value="r"><span>Random</span></label><label><input type="radio" name="side" value="b"><span>Black</span></label></div>
+    </div>
+    <h3>Time control</h3>
+    <div class="seg" id="tcs"></div>
+    <div class="row"><button type="button" class="btn" id="bCancel">Cancel</button><button class="btn pri" id="bStart">Start game</button></div>
+  </form>
+</div>
+<div class="mask" id="mMsg" hidden><div class="dlg"><h2 id="mT"></h2><p class="sub" id="mP"></p><div id="mX"></div><div class="row" id="mB"></div></div></div>
+<div class="mask" id="mRep" hidden><div class="dlg rep" role="dialog" aria-modal="true" aria-labelledby="repT"><div class="rephd"><h2 id="repT">Game report</h2><button class="btn" id="repX">Close</button></div><div id="repB"></div></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="engine.js"></script>
+<script>
+{
+const E = window.Chess, $ = (id) => document.getElementById(id);
+if (!E) { $('stT').textContent = 'The game engine did not load. Reload the page to try again.'; throw new Error('engine.js missing'); }
+const LEVELS = [
+  { name: 'Pawn', note: 'Relaxed, blunders', depth: 1, ms: 300, noise: 160 },
+  { name: 'Knight', note: 'Club beginner', depth: 2, ms: 600, noise: 45 },
+  { name: 'Rook', note: 'Solid, tactical', depth: 4, ms: 1200, noise: 0 },
+  { name: 'Queen', note: 'Thinks deepest', depth: 8, ms: 2500, noise: 0 },
+];
+const TCS = [{ id: 'none', label: 'No clock' }, { id: '1+0', b: 1, i: 0, k: 'Bullet' }, { id: '3+2', b: 3, i: 2, k: 'Blitz' }, { id: '5+0', b: 5, i: 0, k: 'Blitz' }, { id: '10+0', b: 10, i: 0, k: 'Rapid' }, { id: '15+10', b: 15, i: 10, k: 'Rapid' }];
+const pieceSvg = (p, cls = '') => p ? `<svg class="pc ${p === p.toUpperCase() ? 'w' : 'b'} ${cls}" viewBox="0 0 45 45"><use href="#${p.toLowerCase()}"/></svg>` : '';
+let MODE = 'play', PZ = null, P = null, pzRun = 0, playFlip = false;
+let G, S, flipped = false, sel = -1, targets = [], hint = null, drag = null, botId = 0, hintId = 0, pendingPromo = null, audio = null;
+
+/* ---------- game state ---------- */
+function newGame(o) {
+  const human = o.side === 'r' ? (Math.random() < .5 ? 'w' : 'b') : o.side || 'w';
+  const tc = TCS.find((t) => t.id === o.tc) || TCS[0], ms = tc.b ? tc.b * 60000 : 0;
+  const s = E.load(E.START);
+  G = { mode: o.mode, level: o.level, side: o.side, human, tc: tc.id, inc: (tc.i || 0) * 1000, fens: [E.START], sans: [], ucis: [], keys: [E.key(s)], clk: [{ w: ms, b: ms }], turnStart: null, live: false, result: null, view: null };
+  flipped = G.mode === 'bot' && human === 'b';
+  hint = null; botId++; hintId++; anId++;
+  sync(); select(-1); render(); maybeBot();
+}
+const lastFen = () => G.fens[G.fens.length - 1];
+const sync = () => { S = E.load(lastFen()); };
+const hasClock = () => G.tc !== 'none';
+const isHumanTurn = () => G.mode === 'local' || S.turn === G.human;
+const canMove = () => MODE === 'tactic' ? !!X && X.state === 'solving' && S.turn === X.me : MODE === 'end' ? !!N && N.state === 'move' && S.turn === N.me : MODE === 'open' ? !!O && O.state === 'guess' && S.turn === O.me : MODE === 'puzzle' ? !!P && P.state === 'solving' && S.turn === P.me : MODE === 'master' ? !!M && M.view === null && M.state === 'guess' && S.turn === M.me : !G.result && G.view === null && isHumanTurn();
+const names = () => G.mode === 'local' ? { w: 'White', b: 'Black' } : { [G.human]: 'You', [G.human === 'w' ? 'b' : 'w']: LEVELS[G.level].name + ' bot' };
+
+function applyMove(m, byHuman) {
+  if (MODE === 'puzzle') return puzMove(m);
+  if (MODE === 'master') return msMove(m);
+  if (MODE === 'open') return opMove(m);
+  if (MODE === 'end') return egMove(m);
+  if (MODE === 'tactic') return txMove(m);
+  const san = E.san(S, m, E.moves(S)), mover = S.turn, now = Date.now();
+  const c = Object.assign({}, G.clk[G.clk.length - 1]);
+  if (hasClock() && G.turnStart) { c[mover] -= now - G.turnStart; c[mover] += G.inc; }
+  E.make(S, m);
+  G.fens.push(E.fen(S)); G.sans.push(san); G.ucis.push([m.from, m.to]); G.keys.push(E.key(S)); G.clk.push(c);
+  if (byHuman) G.live = true;
+  const st = E.status(S, G.keys);
+  if (st.over) end(st.result, st.reason);
+  restartClock();
+  sel = -1; targets = []; hint = null; hintId++;
+  sound(m.cap ? 'cap' : st.check || st.reason === 'checkmate' ? 'chk' : 'move');
+  render(); save(); maybeBot();
+}
+function restartClock() { G.turnStart = hasClock() && G.live && !G.result && G.fens.length > 2 ? Date.now() : null; }
+function remaining(side) {
+  const c = G.clk[G.clk.length - 1][side];
+  return side === S.turn && G.turnStart ? c - (Date.now() - G.turnStart) : c;
+}
+function end(result, reason) {
+  G.result = { result, reason }; G.turnStart = null; botId++;
+  const n = names(), winner = result === '1-0' ? 'w' : result === '0-1' ? 'b' : null;
+  let title = winner ? `${n[winner]} ${n[winner] === 'You' ? 'win' : 'wins'}` : 'Draw';
+  if (G.mode === 'bot' && winner) title = winner === G.human ? 'You won' : 'You lost';
+  setTimeout(() => dialog(title, `${result} by ${reason}.`, [['Close', null], ['New game', openNew], ['Rematch', rematch], ['Analyze game', analyze, true]]), 350);
+}
+function rematch() { newGame({ mode: G.mode, level: G.level, side: G.side === 'r' ? 'r' : G.mode === 'bot' ? (G.human === 'w' ? 'b' : 'w') : 'w', tc: G.tc }); }
+
+function undo() {
+  if (G.fens.length < 2) return;
+  botId++; hintId++;
+  const pop = () => { G.fens.pop(); G.sans.pop(); G.ucis.pop(); G.keys.pop(); G.clk.pop(); };
+  pop();
+  if (G.mode === 'bot') { sync(); while (G.fens.length > 1 && S.turn !== G.human) { pop(); sync(); } }
+  anId++; if (G.an) { G.an.ev.length = Math.min(G.an.ev.length, G.fens.length); G.an.best.length = Math.min(G.an.best.length, G.fens.length); if (G.an.pv) G.an.pv.length = Math.min(G.an.pv.length, G.fens.length); G.an.running = G.an.loading = false; }
+  G.result = null; G.view = null; hint = null; sync(); select(-1); restartClock(); render(); save(); maybeBot();
+}
+
+/* ---------- computer ---------- */
+let worker = null; const waiting = new Map(); let reqN = 0;
+try { worker = new Worker('engine.js'); worker.onmessage = (e) => { const f = waiting.get(e.data.id); waiting.delete(e.data.id); if (f) f.res(e.data.move); }; worker.onerror = () => { worker = null; for (const [, f] of waiting) setTimeout(() => f.res(E.think(f.fen, f.opts)), 20); waiting.clear(); }; } catch (err) { worker = null; }
+function ask(fen, opts) {
+  return new Promise((res) => {
+    if (!worker) return setTimeout(() => res(E.think(fen, opts)), 30);
+    const id = ++reqN; waiting.set(id, { res, fen, opts }); worker.postMessage({ id, fen, opts });
+  });
+}
+function maybeBot() {
+  if (MODE !== 'play' || G.mode !== 'bot' || G.result || S.turn === G.human) return;
+  const id = ++botId, L = LEVELS[G.level], opts = { depth: L.depth, ms: L.ms, noise: L.noise };
+  if (hasClock()) opts.ms = Math.max(120, Math.min(opts.ms, remaining(S.turn) / 30));
+  const t0 = Date.now();
+  ask(lastFen(), opts).then((r) => {
+    if (id !== botId || !r) return;
+    const wait = Math.max(0, 350 - (Date.now() - t0));
+    setTimeout(() => {
+      if (id !== botId) return;
+      const m = E.moves(S).find((x) => x.from === r.from && x.to === r.to && (x.promo || null) === r.promo);
+      if (m) applyMove(m, false);
+    }, wait);
+  });
+  status();
+}
+function showHint() {
+  if (!canMove()) return;
+  const id = ++hintId; $('stP').textContent = 'Looking for a good move…';
+  ask(lastFen(), { depth: 4, ms: 900 }).then((r) => { if (id !== hintId || !r) return; hint = [r.from, r.to]; render(); });
+}
+
+/* ---------- game review ---------- */
+const ANN = { blunder: '??', mistake: '?', inaccuracy: '?!' };
+const CLS_TEXT = { best: 'is the best move', good: 'is a good move', inaccuracy: 'is an inaccuracy', mistake: 'is a mistake', blunder: 'is a blunder' };
+let anId = 0;
+const playedUci = (i) => { const pm = /=([QRBN])/.exec(G.sans[i]); return E.sqName(G.ucis[i][0]) + E.sqName(G.ucis[i][1]) + (pm ? pm[1].toLowerCase() : ''); };
+function grades() {
+  if (!G.an || !G.an.ev.length) return null;
+  const movers = G.fens.slice(0, -1).map((f) => f.split(' ')[1]);
+  return E.grade(G.an.ev, G.an.best, G.sans.map((x, i) => playedUci(i)), movers);
+}
+const fmtEv = (cp) => cp > E.MATE - 1000 ? `M${Math.ceil((E.MATE - cp) / 2)}` : cp < -(E.MATE - 1000) ? `-M${Math.ceil((E.MATE + cp) / 2)}` : (cp > 0 ? '+' : '') + (cp / 100).toFixed(1);
+/* Stockfish 19 (GPL-3.0) runs in a background worker, loaded from unpkg at a pinned version.
+   If it cannot start, analysis falls back to the built-in engine. */
+const SF_URL = 'https://unpkg.com/stockfish@19.0.1/bin/stockfish-19-asm.js';
+let sfW = null, sfBoot = null, sfOk = null, sfLines = null;
+function sfLoad() {
+  if (sfBoot) return sfBoot;
+  sfBoot = new Promise((res) => {
+    let done = false;
+    const finish = (ok) => { if (done) return; done = true; clearTimeout(to); sfOk = ok; if (!ok && sfW) { sfW.terminate(); sfW = null; } res(ok); };
+    const to = setTimeout(() => finish(false), 25000);
+    try {
+      sfW = new Worker(URL.createObjectURL(new Blob([`importScripts('${SF_URL}');`], { type: 'text/javascript' })));
+      sfW.onmessage = (e) => {
+        const l = String(e.data);
+        if (l === 'uciok') sfW.postMessage('isready');
+        else if (l === 'readyok' && !done) finish(true);
+        else if (sfLines) sfLines(l);
+      };
+      sfW.onerror = () => finish(false);
+      sfW.postMessage('uci');
+    } catch (err) { finish(false); }
+  });
+  return sfBoot;
+}
+// score: centipawns for the side to move; mates use the same scale as the built-in engine.
+// One search at a time: game review and the Masters verdicts share the worker, so calls wait their turn.
+let sfChain = Promise.resolve();
+function sfEval(fen) {
+  const p = sfChain.then(() => (sfW ? sfSearch(fen) : null));
+  sfChain = p.catch(() => {});
+  return p;
+}
+function sfSearch(fen) {
+  return new Promise((res) => {
+    let exact = null, bound = null, line = null;
+    // a search that never answers means the engine is stuck: stop it for good and let the built-in engine finish
+    const to = setTimeout(() => { sfLines = null; if (sfW) sfW.terminate(); sfW = null; sfOk = false; sfBoot = Promise.resolve(false); res(null); }, 10000);
+    const conv = (kind, v) => (kind === 'cp' ? v : v > 0 ? E.MATE - (2 * v - 1) : -(E.MATE + 2 * v));
+    sfLines = (l) => {
+      const m = / score (cp|mate) (-?\d+)/.exec(l);
+      if (l.startsWith('info') && m) { const v = conv(m[1], +m[2]); if (/(lower|upper)bound/.test(l)) bound = v; else { exact = v; const pv = / pv (.+)$/.exec(l); if (pv) line = pv[1].trim().split(' ').slice(0, 10); } }
+      else if (l.startsWith('bestmove')) {
+        clearTimeout(to); sfLines = null;
+        const b = l.split(' ')[1], sc = exact !== null ? exact : bound;
+        res(b && b !== '(none)' && sc !== null ? { best: b, score: sc, pv: line && line[0] === b ? line : [b] } : null);
+      }
+    };
+    sfW.postMessage('position fen ' + fen); sfW.postMessage('go depth 16 movetime 700');
+  });
+}
+async function analyze() {
+  if (!G.result || MODE !== 'play') return;
+  const id = ++anId, n = G.fens.length;
+  if (G.an && G.an.ev.length >= n && G.an.engine !== 'sf') G.an = null; // finished with the built-in engine: start over with Stockfish
+  if (!G.an) G.an = { ev: [], best: [], pv: [] };
+  if (!G.an.pv) G.an.pv = []; // analyses saved before lines were kept
+  G.an.running = true; G.an.loading = true; render();
+  const useSf = await sfLoad();
+  if (id !== anId) return;
+  const engine = useSf ? 'sf' : 'own';
+  if (G.an.engine !== engine && G.an.ev.length) { G.an.ev = []; G.an.best = []; G.an.pv = []; G.an.mixed = false; } // do not mix two engines in one review
+  G.an.engine = engine; G.an.loading = false; render();
+  const from = G.an.ev.length; let sfN = 0;
+  for (let i = from; i < n; i++) {
+    const fen = G.fens[i], t = E.load(fen);
+    let ev, best = null, pv = [];
+    if (!E.moves(t).length) ev = E.inCheck(t) ? (t.turn === 'w' ? -E.MATE : E.MATE) : 0;
+    else {
+      let r = useSf && sfW ? await sfEval(fen) : null, sc, b;
+      if (id !== anId) return;
+      if (r) { sc = r.score; b = r.best; pv = r.pv || [b]; sfN++; }
+      else { const o = await ask(fen, { depth: 12, ms: 350 }); if (id !== anId) return; sc = o.score; b = E.sqName(o.from) + E.sqName(o.to) + (o.promo || ''); pv = [b]; if (useSf) G.an.mixed = true; }
+      ev = (t.turn === 'w' ? 1 : -1) * sc; best = b;
+    }
+    G.an.ev[i] = ev; G.an.best[i] = best; G.an.pv[i] = pv;
+    render();
+  }
+  if (engine === 'sf' && from === 0 && !sfN) { G.an.engine = 'own'; G.an.mixed = false; } // Stockfish gave nothing: label it honestly
+  G.an.running = false; save(); render();
+}
+/* ---------- move explanations, stats and the game report, in plain words ----------
+   Built from Stockfish's numbers: the evaluation before and after each move, its best move, and the line it
+   expects next. Playing that line forward and counting material says what a move wins or gives away. */
+const PNAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
+const PVAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+const otherSide = (c) => (c === 'w' ? 'b' : 'w');
+const matOf = (s, c) => s.b.reduce((a, p) => a + (p && E.colorOf(p) === c ? PVAL[p.toLowerCase()] : 0), 0);
+const matDiff = (s, c) => matOf(s, c) - matOf(s, otherSide(c));
+const chance = (cp, c) => Math.round(E.winPct(c === 'w' ? cp : -cp)); // rough chance of winning for side c; cp is from White's side
+// mate in n for side c (> 0), mated in n (< 0), or 0
+const mateFor = (cp, c) => { const v = c === 'w' ? cp : -cp; return v > E.MATE - 1000 ? Math.max(1, Math.ceil((E.MATE - v) / 2)) : v < -(E.MATE - 1000) ? -Math.max(1, Math.ceil((E.MATE + v) / 2)) : 0; };
+const plyNum = (k) => `${Math.floor(k / 2) + 1}${k % 2 ? '...' : '.'}`;
+// who did it, as the sentence needs it: "you" for the player against the bot, else the side's name
+const subj = (c) => { const x = names()[c]; return x === 'You' ? { s: 'you', S: 'You', pos: 'your', you: true } : { s: x, S: x, pos: `${x}'s`, you: false }; };
+const vb = (w, base, third) => (w.you ? base : third);
+const lineAt = (i) => (G.an.pv && G.an.pv[i] && G.an.pv[i].length ? G.an.pv[i] : G.an.best[i] ? [G.an.best[i]] : []);
+// plays a line of uci moves: `min` plies, then on only while the last capture is being taken back, so a trade is not cut in half
+function playLine(fen, ucis, min) {
+  const s = E.load(fen), sans = [], lost = { w: [], b: [] }; let lastTo = -1;
+  for (let i = 0; i < ucis.length && i < 12; i++) {
+    const m = findUci(s, ucis[i]); if (!m) break;
+    if (i >= min && !(m.cap && m.to === lastTo)) break;
+    if (m.cap) { lost[E.colorOf(m.cap)].push(m.cap.toLowerCase()); lastTo = m.to; }
+    sans.push(E.san(s, m)); E.make(s, m);
+  }
+  return { s, sans, lost };
+}
+const minus = (a, b) => { const r = [...a]; for (const x of b) { const i = r.indexOf(x); if (i >= 0) r.splice(i, 1); } return r; };
+// pieces in words: ['n', 'p', 'p'] -> "a knight and two pawns"
+function pieceList(a) {
+  const cnt = {}; for (const x of a) cnt[x] = (cnt[x] || 0) + 1;
+  const parts = Object.keys(cnt).sort((x, y) => PVAL[y] - PVAL[x]).map((x) => (x === 'q' && cnt[x] === 1 ? 'the queen' : cnt[x] === 1 ? `a ${PNAME[x]}` : `${['', '', 'two', 'three', 'four'][cnt[x]] || cnt[x]} ${PNAME[x]}s`));
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0] || '';
+}
+// what changed hands, for the side that comes out ahead: took = pieces the loser lost, gave = pieces the winner lost (trades cancelled out)
+function matWords(took, gave) {
+  if (!took.length) return 'material (a new queen)';
+  if (took.length === 1 && took[0] === 'r' && gave.length === 1 && (gave[0] === 'n' || gave[0] === 'b')) return 'the exchange (a rook for a knight or bishop)';
+  return gave.length ? `${pieceList(took)} for ${pieceList(gave)}` : pieceList(took);
+}
+function moveDesc(fen, uci) {
+  const s = E.load(fen), m = findUci(s, uci); if (!m) return '';
+  const san = E.san(s, m);
+  let d = san.startsWith('O-O') ? (san === 'O-O-O' ? 'castles on the queenside' : 'castles') : m.cap ? `takes the ${PNAME[m.cap.toLowerCase()]} on ${E.sqName(m.to)}` : m.promo ? `makes a new ${PNAME[m.promo.toLowerCase()]}` : `moves the ${PNAME[m.p.toLowerCase()]} to ${E.sqName(m.to)}`;
+  if (san.endsWith('#')) d += ' with checkmate'; else if (san.endsWith('+')) d += ' with check';
+  return d;
+}
+// the position in words, for side c
+function standWords(pct, c) {
+  const a = subj(c), b = subj(otherSide(c)), x = pct >= 50 ? a : b, p = pct >= 50 ? pct : 100 - pct;
+  if (p < 58) return 'the game is about equal';
+  return `${x.s} ${vb(x, 'are', 'is')} ${p >= 97 ? 'winning' : p >= 75 ? 'clearly better' : 'a little better'}`;
+}
+const cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+// explanation of the move from position k: { tag, html, before, after }
+function explain(k) {
+  const an = G.an, gr = grades(), g = gr && gr.moves[k]; if (!g || an.ev[k + 1] == null) return null;
+  const mover = G.fens[k].split(' ')[1], W = subj(mover), O = subj(otherSide(mover));
+  const before = chance(an.ev[k], mover), after = chance(an.ev[k + 1], mover), bad = /inaccuracy|mistake|blunder/.test(g.cls);
+  const t0 = E.load(G.fens[k]), d0 = matDiff(t0, mover), desc = moveDesc(G.fens[k], playedUci(k));
+  const bm = an.best[k] && findUci(t0, an.best[k]), bestSan = bm ? E.san(t0, bm) : '';
+  // the move played, then Stockfish's line for the other side; and Stockfish's own line from before the move
+  const ref = playLine(G.fens[k], [playedUci(k), ...lineAt(k + 1)], 6), net = matDiff(ref.s, mover) - d0;
+  const bl = bm ? playLine(G.fens[k], lineAt(k), 6) : null, bestNet = bl ? matDiff(bl.s, mover) - d0 : 0;
+  const mB = mateFor(an.ev[k], mover), mA = mateFor(an.ev[k + 1], mover), seq = (x, from) => x.sans.slice(from).join(' ');
+  const words = (line, loser) => matWords(minus(line.lost[loser], line.lost[otherSide(loser)]), minus(line.lost[otherSide(loser)], line.lost[loser]));
+  let tag = 'position', s = `It ${desc}.`;
+  if (Math.abs(an.ev[k + 1]) === E.MATE) { tag = 'mate'; s += ` ${W.S} ${vb(W, 'win', 'wins')} the game.`; }
+  else if (!bad) {
+    if (mA > 0) { tag = 'mate'; s += ` It forces checkmate in ${mA}: ${seq(ref, 0)}.`; }
+    else if (net >= 1) { tag = 'win'; s += ` It wins ${words(ref, otherSide(mover))}: ${seq(ref, 0)}.`; }
+    else s += ` Now ${standWords(after, mover)}.`;
+    if (g.cls === 'good' && bestSan) s += ` Stockfish slightly preferred ${bestSan}.`;
+  } else {
+    if (mA < 0) { tag = 'mate-allowed'; s += ` This lets ${O.s} force checkmate in ${-mA}: ${seq(ref, 1)}.`; }
+    else if (mB > 0) { tag = 'mate-missed'; s += ` ${W.S} had a forced checkmate in ${mB}, starting with ${bestSan}.`; }
+    else if (net <= -1) { tag = 'hang'; s += ` After it, ${O.s} can play ${ref.sans[1] || 'on'} and win ${words(ref, mover)}: ${seq(ref, 1)}.`; }
+    else if (bestNet >= 1 && bestNet - net >= 1) { tag = 'miss'; s += ` It misses ${bestSan}, which wins ${words(bl, otherSide(mover))}: ${seq(bl, 0)}.`; }
+    else if (bestSan) s += ` No material goes at once, but ${bestSan} was a stronger plan: it ${moveDesc(G.fens[k], an.best[k])}.${ref.sans[1] && g.cls !== 'inaccuracy' ? ` Stockfish expects ${O.s} to go on with ${seq(ref, 1)}.` : ''}`;
+    if (bestSan && tag === 'hang') s += ` Better was ${bestSan}.`;
+  }
+  if (tag !== 'mate') s += ` ${cap1(W.pos)} winning chances: ${before}% → ${after}%.`;
+  return { tag, html: s, before, after };
+}
+const phaseOf = (s, k) => { const np = s.b.reduce((a, p) => a + (p && !/[kKpP]/.test(p) ? PVAL[p.toLowerCase()] : 0), 0); return np <= 26 ? 'endgame' : k < 20 ? 'opening' : 'middlegame'; };
+function gameStats() {
+  const an = G.an, gr = grades(), n = G.sans.length;
+  if (!gr || !an || an.ev.length < G.fens.length) return null;
+  const blank = () => ({ cpl: 0, n: 0, ph: { opening: [0, 0], middlegame: [0, 0], endgame: [0, 0] }, run: 0, streak: 0, worst: null, slip: 0, caps: 0, checks: 0, t: 0, tn: 0, tmax: 0, tk: -1, tags: {}, bad: [] });
+  const st = { w: blank(), b: blank(), phase: [], gr };
+  const cl = (v) => Math.max(-1000, Math.min(1000, v));
+  for (let k = 0; k < n && k < gr.moves.length; k++) {
+    const g = gr.moves[k], m = G.fens[k].split(' ')[1], x = st[m], sg = m === 'w' ? 1 : -1, ph = phaseOf(E.load(G.fens[k]), k);
+    st.phase[k] = ph;
+    x.cpl += Math.max(0, sg * cl(an.ev[k]) - sg * cl(an.ev[k + 1])); x.n++;
+    x.ph[ph][0] += g.acc; x.ph[ph][1]++;
+    x.run = g.cls === 'best' || g.cls === 'good' ? x.run + 1 : 0; x.streak = Math.max(x.streak, x.run);
+    if (g.drop >= 5 && (!x.worst || g.drop > x.worst.drop)) x.worst = { k, drop: g.drop };
+    if (chance(an.ev[k], m) >= 80 && chance(an.ev[k + 1], m) < 60) x.slip++;
+    if (G.sans[k].includes('x')) x.caps++;
+    if (/[+#]/.test(G.sans[k])) x.checks++;
+    if (G.tc !== 'none' && G.clk[k + 1]) { const sp = G.clk[k][m] - G.clk[k + 1][m] + G.inc; if (sp >= 0) { x.t += sp; x.tn++; if (sp > x.tmax) { x.tmax = sp; x.tk = k; } } }
+    if (/inaccuracy|mistake|blunder/.test(g.cls)) { const ex = explain(k); if (ex) x.tags[ex.tag] = (x.tags[ex.tag] || 0) + 1; x.bad.push(k); }
+  }
+  return st;
+}
+const PH = [['opening', 'Opening'], ['middlegame', 'Middlegame'], ['endgame', 'Endgame']];
+function reportHtml(st) {
+  const nm = names(), gr = st.gr, res = G.result, n = G.sans.length, an = G.an;
+  const win = res.result === '1-0' ? 'w' : res.result === '0-1' ? 'b' : null, focus = G.mode === 'bot' ? [G.human] : ['w', 'b'];
+  const pc = (x) => (x[1] ? Math.round(x[0] / x[1]) + '%' : '–');
+  let h = `<p class="sub">${win ? `${subj(win).S} won` : 'The game was drawn'} by ${esc(res.reason)} after ${Math.ceil(n / 2)} moves. Accuracy: ${nm.w} ${gr.side.w.acc !== null ? gr.side.w.acc.toFixed(1) : '–'}, ${nm.b} ${gr.side.b.acc !== null ? gr.side.b.acc.toFixed(1) : '–'}.</p>`;
+  // the story, phase by phase
+  h += '<h3>How the game went</h3>';
+  for (const [ph, label] of PH) {
+    const ks = st.phase.map((p, k) => (p === ph ? k : -1)).filter((k) => k >= 0); if (!ks.length) continue;
+    const a = ks[0], b = ks[ks.length - 1], acc = ['w', 'b'].map((c) => `${nm[c]} ${pc(st[c].ph[ph])}`).join(', ');
+    const big = ks.filter((k) => /mistake|blunder/.test(gr.moves[k].cls)).length;
+    h += `<p><b>${label}</b> (moves ${Math.floor(a / 2) + 1}–${Math.floor(b / 2) + 1}). Accuracy: ${acc}. ${big ? `${big} big ${big === 1 ? 'mistake' : 'mistakes'} here. ` : 'No big mistakes here. '}${b + 1 >= n && G.result ? 'This is where the game ended' : `By the end of it, ${standWords(chance(an.ev[b + 1], 'w'), 'w')}`}.</p>`;
+  }
+  const turn = gr.moves.map((g, k) => ({ g, k })).filter((x) => /mistake|blunder/.test(x.g.cls)).sort((p, q) => q.g.drop - p.g.drop)[0];
+  if (turn) { const ex = explain(turn.k); h += `<p><b>Turning point: ${plyNum(turn.k)} ${esc(G.sans[turn.k])}</b> (${turn.g.cls}). ${ex ? ex.html : ''}</p>`; }
+  else h += '<p>There was no single turning point: neither side made a big mistake.</p>';
+  // key moments, each a link into the review
+  const keys = gr.moves.map((g, k) => ({ g, k })).filter((x) => /mistake|blunder/.test(x.g.cls)).sort((p, q) => q.g.drop - p.g.drop).slice(0, 6).sort((p, q) => p.k - q.k);
+  if (keys.length) {
+    h += '<h3>Key moments</h3><div class="km">' + keys.map(({ g, k }) => {
+      const m = G.fens[k].split(' ')[1];
+      return `<button type="button" data-ply="${k + 1}"><b>${plyNum(k)} ${esc(G.sans[k])}<i class="ann ${g.cls}">${ANN[g.cls]}</i></b> ${esc(nm[m])}, ${g.cls}. Winning chances ${chance(an.ev[k], m)}% → ${chance(an.ev[k + 1], m)}%.<small>Show this move on the board</small></button>`;
+    }).join('') + '</div>';
+  }
+  // what to work on
+  const L = [];
+  for (const c of focus) {
+    const x = st[c], w = subj(c), pre = focus.length > 1 ? `<b>${esc(nm[c])}:</b> ` : '', t = x.tags, ac = (ph) => (x.ph[ph][1] >= 4 ? Math.round(x.ph[ph][0] / x.ph[ph][1]) : null);
+    if (t.hang) L.push(`${pre}Before each move, ask what the other side can take or attack next. ${t.hang} of ${w.pos} mistakes gave away material.`);
+    if (t.miss) L.push(`${pre}Look at checks, captures and threats first. ${w.S} missed ${t.miss} ${t.miss === 1 ? 'chance' : 'chances'} to win material.`);
+    if (t['mate-allowed']) L.push(`${pre}Watch the king. ${t['mate-allowed'] === 1 ? 'Once' : `${t['mate-allowed']} times`} a move allowed a forced checkmate.`);
+    if (t['mate-missed']) L.push(`${pre}When the enemy king is open, look for checkmate. ${w.S} missed a forced mate ${t['mate-missed'] === 1 ? 'once' : `${t['mate-missed']} times`}.`);
+    if (x.slip) L.push(`${pre}When winning, keep it simple: trade pieces and stop the other side's threats. ${w.S} let ${x.slip} winning ${x.slip === 1 ? 'position' : 'positions'} slip.`);
+    if (ac('opening') !== null && ac('opening') < 75) L.push(`${pre}The opening was shaky (${ac('opening')}% accuracy). The Openings tab drills the lines masters play.`);
+    if (ac('endgame') !== null && ac('endgame') < 75) L.push(`${pre}The endgame cost points (${ac('endgame')}% accuracy). The Endgames tab has drills for each kind.`);
+    if ((t.position || 0) >= 2) L.push(`${pre}${t.position} moves lost ground without losing material. In the review, compare them with Stockfish's move (the green arrow).`);
+  }
+  h += '<h3>What to work on</h3>' + (L.length ? `<ul>${L.map((x) => `<li>${x}</li>`).join('')}</ul>` : '<p>No clear weak spot in this game. Well played.</p>');
+  // the numbers
+  const clocks = G.tc !== 'none' && st.w.tn + st.b.tn > 0, sec = (ms) => (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + 's';
+  const row = (label, f) => `<tr><td>${label}</td><td>${f('w')}</td><td>${f('b')}</td></tr>`;
+  h += `<h3>Stats</h3><table class="rst"><tr><th></th><th>${esc(nm.w)}</th><th>${esc(nm.b)}</th></tr>`
+    + row('Accuracy', (c) => (gr.side[c].acc !== null ? gr.side[c].acc.toFixed(1) : '–'))
+    + row('Average loss per move', (c) => (st[c].n ? Math.round(st[c].cpl / st[c].n) : '–'))
+    + PH.map(([ph, label]) => row(`${label} accuracy`, (c) => pc(st[c].ph[ph]))).join('')
+    + row('Best moves', (c) => gr.side[c].count.best) + row('Good moves', (c) => gr.side[c].count.good)
+    + row('Inaccuracies ?!', (c) => gr.side[c].count.inaccuracy) + row('Mistakes ?', (c) => gr.side[c].count.mistake) + row('Blunders ??', (c) => gr.side[c].count.blunder)
+    + row('Longest run of good moves', (c) => st[c].streak)
+    + row('Biggest mistake', (c) => (st[c].worst ? `${plyNum(st[c].worst.k)} ${esc(G.sans[st[c].worst.k])}` : 'none'))
+    + row('Winning positions let slip', (c) => st[c].slip)
+    + row('Captures', (c) => st[c].caps) + row('Checks', (c) => st[c].checks)
+    + (clocks ? row('Average time per move', (c) => (st[c].tn ? sec(st[c].t / st[c].tn) : '–')) + row('Longest think', (c) => (st[c].tk >= 0 ? `${sec(st[c].tmax)} (${plyNum(st[c].tk)} ${esc(G.sans[st[c].tk])})` : '–')) : '')
+    + '</table>';
+  h += `<p class="gl"><b>What the numbers mean.</b> Accuracy: how close the moves came to Stockfish's, where 100 is perfect. Average loss per move: how much each move gave away, in hundredths of a pawn; under 30 is strong play, over 80 is loose. Winning chances: a rough chance of winning from the position, worked out from Stockfish's evaluation. An inaccuracy costs 5–10 points of winning chances, a mistake 10–20, a blunder 20 or more.</p>`;
+  return h;
+}
+function openReport() {
+  const st = gameStats(); if (!st) return;
+  $('repB').innerHTML = reportHtml(st); $('mRep').hidden = false; $('mRep').querySelector('.dlg').scrollTop = 0; $('repX').focus();
+}
+$('bRep').onclick = openReport;
+$('repX').onclick = () => { $('mRep').hidden = true; };
+$('mRep').addEventListener('click', (e) => {
+  if (e.target.id === 'mRep') { $('mRep').hidden = true; return; }
+  const b = e.target.closest('.km button'); if (b) { $('mRep').hidden = true; setView(+b.dataset.ply); }
+});
+function drawReview(vi) {
+  const an = G.an, has = !!(an && an.ev.length), n = G.fens.length, complete = has && an.ev.length >= n;
+  const upgrade = complete && an.engine !== 'sf' && sfOk !== false;
+  $('bAn').hidden = !G.result || (!!an && an.running) || (complete && !upgrade);
+  $('bAn').textContent = !has ? 'Analyze game' : upgrade ? 'Re-analyze with Stockfish' : 'Resume analysis';
+  $('rev').hidden = !(has || (an && an.running)) || !G.result;
+  // eval bar: white's share of the bar is its chance of winning in the position on the board
+  const bar = $('ebar'), ev = has ? an.ev[vi] : undefined;
+  bar.classList.toggle('off', ev == null); bar.classList.toggle('flip', flipped);
+  bar.firstElementChild.style.height = (ev == null ? 50 : E.winPct(ev)) + '%';
+  bar.title = ev == null ? '' : `Evaluation ${fmtEv(ev)}`;
+  $('arrows').innerHTML = '';
+  if ($('rev').hidden) return;
+  const nm = names(), gr = grades();
+  const accLabel = (x) => (x === 'You' ? 'Your accuracy' : `${x} accuracy`);
+  $('aWn').textContent = accLabel(nm.w); $('aBn').textContent = accLabel(nm.b);
+  $('aW').textContent = gr && gr.side.w.acc !== null && complete ? gr.side.w.acc.toFixed(1) : '…';
+  $('aB').textContent = gr && gr.side.b.acc !== null && complete ? gr.side.b.acc.toFixed(1) : '…';
+  $('rprog').hidden = complete; $('rbar').style.width = Math.round(100 * an.ev.length / n) + '%';
+  const rows = [['best', 'Best moves'], ['inaccuracy', 'Inaccuracies ?!'], ['mistake', 'Mistakes ?'], ['blunder', 'Blunders ??']];
+  $('rcount').innerHTML = `<tr><th>Moves</th><th>${nm.w}</th><th>${nm.b}</th></tr>` + rows.map(([k, l]) => `<tr><td>${l}</td><td>${gr ? gr.side.w.count[k] : 0}</td><td>${gr ? gr.side.b.count[k] : 0}</td></tr>`).join('');
+  // note about the move that led to the position on the board, plus a best-move arrow
+  let note = an.loading ? 'Loading Stockfish…' : complete ? 'Step through the moves with the arrows, or click the graph.' : `Analyzing move ${Math.min(an.ev.length, n - 1)} of ${n - 1}…`;
+  $('rsrc').innerHTML = an.loading ? '' : an.engine === 'sf'
+    ? `Analysis by Stockfish 19${an.mixed ? ' (Stockfish stopped responding partway, so the built-in engine finished the rest)' : ''}. Stockfish is free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL 3.0</a>; <a href="https://github.com/official-stockfish/Stockfish">source code</a>, <a href="https://github.com/nmrugg/stockfish.js">browser build</a>.`
+    : `Analysis by the built-in engine${sfOk === false ? ' because Stockfish could not load here' : ''}. It is far weaker than Stockfish, so treat grades as rough.`;
+  const k = vi - 1, g = gr && gr.moves[k];
+  if (vi > 0 && g) {
+    const num = `${Math.floor(k / 2) + 1}${k % 2 ? '...' : '.'}`, bestU = an.best[k];
+    let bestSan = '';
+    if (bestU && g.cls !== 'best') { const t = E.load(G.fens[k]), m = E.moves(t).find((x) => E.sqName(x.from) + E.sqName(x.to) + (x.promo || '') === bestU); if (m) { bestSan = E.san(t, m); drawArrow(m.from, m.to); } }
+    const ex = complete ? explain(k) : null;
+    note = ex ? `<b>${num} ${G.sans[k]}</b> ${CLS_TEXT[g.cls]}. ${ex.html}${bestSan && g.cls !== 'good' && !/Better was|misses|stronger plan|starting with/.test(ex.html) ? ` Best was <b>${bestSan}</b>.` : ''} <span class="ev">(${Math.abs(an.ev[vi]) === E.MATE ? 'checkmate' : `evaluation ${fmtEv(an.ev[vi])}`})</span>`
+      : `<b>${num} ${G.sans[k]}</b> ${CLS_TEXT[g.cls]}.${bestSan ? ` ${g.cls === 'good' ? 'The engine preferred' : 'Best was'} <b>${bestSan}</b>.` : ''} ${Math.abs(an.ev[vi]) === E.MATE ? 'Checkmate.' : `Evaluation ${fmtEv(an.ev[vi])}.`}`;
+  }
+  $('rnote').innerHTML = note;
+  $('bRep').hidden = !complete;
+  drawGraph(vi, gr);
+}
+function drawArrow(from, to) {
+  const c = (sq) => { const f = sq & 7, r = sq >> 3; return [(flipped ? 7 - f : f) + .5, (flipped ? 7 - r : r) + .5]; };
+  const [x1, y1] = c(from), [x2, y2] = c(to), dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
+  const ex = x2 - ux * .32, ey = y2 - uy * .32, hx = x2 - ux * .02, hy = y2 - uy * .02, px = -uy * .26, py = ux * .26;
+  $('arrows').innerHTML = `<g fill="#5cb97a" stroke="#5cb97a" opacity=".85"><line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke-width=".17" stroke-linecap="round"/><polygon stroke="none" points="${hx},${hy} ${ex + px - ux * .1},${ey + py - uy * .1} ${ex - px - ux * .1},${ey - py - uy * .1}"/></g>`;
+}
+function drawGraph(vi, gr) {
+  const box = $('graph'), svg = $('gsvg'), W = box.clientWidth, H = box.clientHeight, an = G.an, n = G.fens.length - 1;
+  if (!W || !an) return;
+  const X = (i) => (n ? (i / n) * W : 0), Y = (cp) => H * (1 - E.winPct(cp) / 100);
+  const pts = an.ev.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`);
+  const last = an.ev.length - 1;
+  const dots = gr ? gr.moves.map((m, j) => (m.cls === 'blunder' || m.cls === 'mistake') ? `<circle cx="${X(j + 1)}" cy="${Y(an.ev[j + 1])}" r="3.5" fill="${m.cls === 'blunder' ? '#ff6b7d' : '#ffa552'}" stroke="#120a0d" stroke-width="1.5"/>` : '').join('') : '';
+  svg.innerHTML = `<line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" stroke="#55343f" stroke-dasharray="3 3"/>` +
+    (pts.length > 1 ? `<path d="M0,${H} L${pts.join(' L')} L${X(last)},${H} Z" fill="#efe3cb"/>` : '') +
+    `<line x1="${X(vi)}" x2="${X(vi)}" y1="0" y2="${H}" stroke="#ff8a5b" stroke-width="2"/>` + dots;
+}
+$('graph').addEventListener('click', (e) => { const r = $('graph').getBoundingClientRect(), n = G.fens.length - 1; if (n > 0) setView(Math.round(((e.clientX - r.left) / r.width) * n)); });
+const gro = new ResizeObserver(() => { if (MODE === 'play' && G && G.an) drawGraph(G.view === null ? G.fens.length - 1 : G.view, grades()); });
+gro.observe($('graph'));
+$('bAn').onclick = analyze;
+
+/* ---------- board input ---------- */
+function sqAt(x, y) {
+  const r = $('board').getBoundingClientRect();
+  if (x < r.left || y < r.top || x >= r.right || y >= r.bottom) return -1;
+  const i = Math.floor((y - r.top) / (r.height / 8)) * 8 + Math.floor((x - r.left) / (r.width / 8));
+  return flipped ? 63 - i : i;
+}
+function select(sq) { sel = sq; targets = sq < 0 ? [] : E.moves(S).filter((m) => m.from === sq).map((m) => m.to); }
+function tryMove(from, to) {
+  const c = E.moves(S).filter((m) => m.from === from && m.to === to);
+  if (!c.length) return false;
+  if (c.length === 1) { applyMove(c[0], true); return true; }
+  pendingPromo = c;
+  $('promoBox').innerHTML = 'qrbn'.split('').map((p) => `<button data-p="${p}" aria-label="Promote to ${{ q: 'queen', r: 'rook', b: 'bishop', n: 'knight' }[p]}">${pieceSvg(S.turn === 'w' ? p.toUpperCase() : p)}</button>`).join('');
+  $('promo').hidden = false; $('promoBox').querySelector('button').focus();
+  return true;
+}
+$('promoBox').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b || !pendingPromo) return;
+  const m = pendingPromo.find((x) => x.promo === b.dataset.p); pendingPromo = null; $('promo').hidden = true; applyMove(m, true);
+});
+$('promo').addEventListener('click', (e) => { if (e.target.id === 'promo') { pendingPromo = null; $('promo').hidden = true; select(-1); render(); } });
+
+const board = $('board');
+board.addEventListener('pointerdown', (e) => {
+  initAudio();
+  if (!canMove() || e.button > 0) return;
+  const sq = sqAt(e.clientX, e.clientY); if (sq < 0) return;
+  if (sel >= 0 && targets.includes(sq)) { tryMove(sel, sq); return; }
+  const p = S.b[sq];
+  if (!p || E.colorOf(p) !== S.turn) { select(-1); render(); return; }
+  const was = sel === sq; select(sq);
+  const gh = document.createElement('div'); gh.className = 'ghost'; gh.innerHTML = pieceSvg(p);
+  gh.style.left = e.clientX + 'px'; gh.style.top = e.clientY + 'px'; document.body.appendChild(gh);
+  drag = { from: sq, gh, was, moved: false, x: e.clientX, y: e.clientY };
+  board.setPointerCapture(e.pointerId); render();
+});
+board.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 4) drag.moved = true;
+  drag.gh.style.left = e.clientX + 'px'; drag.gh.style.top = e.clientY + 'px';
+});
+const dropEnd = (e) => {
+  if (!drag) return;
+  const d = drag; drag = null; d.gh.remove();
+  const to = e.type === 'pointercancel' ? -1 : sqAt(e.clientX, e.clientY);
+  if (to >= 0 && to !== d.from && targets.includes(to) && tryMove(d.from, to)) return;
+  if (to === d.from && d.was && !d.moved) select(-1);
+  render();
+};
+board.addEventListener('pointerup', dropEnd);
+board.addEventListener('pointercancel', dropEnd);
+
+/* ---------- drawing ---------- */
+function render() {
+  if (MODE === 'master') return msRender();
+  if (MODE === 'open') return opRender();
+  if (MODE === 'end') return egRender();
+  if (MODE === 'tactic') return txRender();
+  if (MODE === 'puzzle') { drawBoard(S, P ? P.last : [], true, P ? P.mark : null); $('arrows').innerHTML = ''; return puzPanel(); }
+  const vi = G.view === null ? G.fens.length - 1 : G.view, s = E.load(G.fens[vi]), live = G.view === null;
+  drawBoard(s, G.ucis[vi - 1] || [], live, null);
+  players(s); moveList(); status(); controls(); drawReview(vi);
+}
+function drawBoard(s, last, live, mark) {
+  const chk = E.inCheck(s) ? s.k[s.turn] : -1;
+  let h = '';
+  for (let i = 0; i < 64; i++) {
+    const sq = flipped ? 63 - i : i, r = sq >> 3, f = sq & 7, row = i >> 3, col = i & 7;
+    const cls = ['sq', (r + f) & 1 ? 'd' : '', mark && mark.sq === sq ? mark.cls : '', last.includes(sq) ? 'last' : '', live && sq === sel ? 'sel' : '', sq === chk ? 'chk' : '', live && hint && hint.includes(sq) ? 'hint' : '',
+      live && targets.includes(sq) ? (s.b[sq] || (S.ep === sq && S.b[sel] && S.b[sel].toLowerCase() === 'p') ? 'ring' : 'dot') : ''].join(' ');
+    let co = '';
+    if (row === 7) co += `<span class="co f">${'abcdefgh'[f]}</span>`;
+    if (col === 0) co += `<span class="co r">${8 - r}</span>`;
+    h += `<div class="${cls}">${pieceSvg(s.b[sq], drag && live && drag.from === sq ? 'lift' : '')}${co}</div>`;
+  }
+  board.innerHTML = h;
+}
+function players(s) {
+  const n = names(), top = flipped ? 'w' : 'b', bot = flipped ? 'b' : 'w';
+  const start = { p: 8, n: 2, b: 2, r: 2, q: 1 }, cnt = { w: {}, b: {} }; let mat = 0;
+  for (const p of s.b) if (p) { const c = E.colorOf(p), t = p.toLowerCase(); cnt[c][t] = (cnt[c][t] || 0) + 1; mat += (c === 'w' ? 1 : -1) * ({ p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }[t]); }
+  const bar = (side) => {
+    const opp = side === 'w' ? 'b' : 'w';
+    const caps = 'qrbnp'.split('').map((t) => pieceSvg(opp === 'w' ? t.toUpperCase() : t).repeat(Math.max(0, start[t] - (cnt[opp][t] || 0)))).join('');
+    const adv = side === 'w' ? mat : -mat;
+    const av = G.mode === 'bot' && side !== G.human ? pieceSvg(side === 'w' ? 'N' : 'n') : pieceSvg(side === 'w' ? 'K' : 'k');
+    return `<div class="av">${av}</div><div class="who"><span class="nm">${n[side]}</span><span class="cap">${caps}${adv > 0 ? `<b>+${adv}</b>` : ''}</span></div><div class="clk" data-side="${side}" ${hasClock() ? '' : 'hidden'}></div>`;
+  };
+  $('plTop').innerHTML = bar(top); $('plBot').innerHTML = bar(bot); tick();
+}
+const fmt = (ms) => { ms = Math.max(0, ms); const t = Math.ceil(ms / 100) / 10, m = Math.floor(t / 60), sec = t - m * 60; return ms < 10000 ? `0:${sec.toFixed(1).padStart(4, '0')}` : `${m}:${String(Math.floor(sec)).padStart(2, '0')}`; };
+function tick() {
+  if (!G || MODE !== 'play' || !hasClock()) return;
+  for (const el of document.querySelectorAll('.clk')) {
+    const side = el.dataset.side, r = remaining(side);
+    el.textContent = fmt(r);
+    el.classList.toggle('on', !G.result && side === S.turn && !!G.turnStart);
+    el.classList.toggle('low', r < 20000 && !!G.turnStart && side === S.turn);
+  }
+  if (G.turnStart && !G.result && remaining(S.turn) <= 0) {
+    G.clk[G.clk.length - 1][S.turn] = 0;
+    const other = S.turn === 'w' ? 'b' : 'w', lone = !S.b.some((p) => p && E.colorOf(p) === other && p.toLowerCase() !== 'k');
+    end(lone ? '1/2-1/2' : other === 'w' ? '1-0' : '0-1', lone ? 'timeout vs insufficient material' : 'timeout');
+    render(); save();
+  }
+}
+setInterval(tick, 100);
+function moveList() {
+  const el = $('moves'), cur = G.view === null ? G.sans.length : G.view;
+  if (!G.sans.length) { el.innerHTML = '<div class="empty">Moves appear here. Drag a piece or tap it, then tap a square.</div>'; return; }
+  let h = '<ol>';
+  for (let i = 0; i < G.sans.length; i += 2) {
+    const gr = grades(), ann = (j) => { const c = gr && gr.moves[j] && gr.moves[j].cls; return c && ANN[c] ? `<i class="ann ${c}" title="${c}">${ANN[c]}</i>` : ''; };
+    const b = (j) => j < G.sans.length ? `<button data-ply="${j + 1}" class="${cur === j + 1 ? 'cur' : ''}">${G.sans[j]}${ann(j)}</button>` : '<span></span>';
+    h += `<li><span class="n">${i / 2 + 1}.</span>${b(i)}${b(i + 1)}</li>`;
+  }
+  el.innerHTML = h + '</ol>';
+  const c = el.querySelector('.cur'); if (c) c.scrollIntoView({ block: 'nearest' });
+}
+$('moves').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setView(+b.dataset.ply); });
+function status() {
+  const n = names(); let t, p = '';
+  if (G.result) { const w = G.result.result === '1-0' ? 'w' : G.result.result === '0-1' ? 'b' : null; t = w ? (G.mode === 'bot' ? (w === G.human ? 'You won' : 'You lost') : `${n[w]} wins`) : 'Draw'; p = `${G.result.result}, by ${G.result.reason}.`; }
+  else if (G.mode === 'bot' && S.turn !== G.human) { t = `${n[S.turn]} is thinking…`; }
+  else { t = G.mode === 'bot' ? 'Your move' : `${n[S.turn]} to move`; if (E.inCheck(S)) t += ', check'; }
+  if (!G.result && hasClock() && !G.turnStart && G.fens.length > 2) p = 'The clock starts when you move.';
+  if (G.view !== null) p = `${G.view ? `Reviewing move ${G.view} of ${G.sans.length}` : 'Reviewing the starting position'}. Press ›| to return to the game.`;
+  if (hint && G.view === null) p = `Hint: ${E.sqName(hint[0])} to ${E.sqName(hint[1])}.`;
+  $('stT').textContent = t; $('stP').textContent = p;
+  const tc = TCS.find((x) => x.id === G.tc);
+  $('sum').textContent = (G.mode === 'bot' ? `vs ${LEVELS[G.level].name} bot` : 'Two players') + ' · ' + (tc.b ? `${tc.k} ${tc.id}` : 'no clock');
+}
+function controls() {
+  const over = !!G.result, n = G.fens.length;
+  $('bUndo').disabled = n < 2 || (G.mode === 'bot' && n < 3 && G.human === 'w' && !over && S.turn !== G.human);
+  $('bHint').disabled = !canMove(); $('bDraw').disabled = over || n < 2; $('bResign').disabled = over || n < 2;
+  const v = G.view === null ? G.sans.length : G.view;
+  $('nFirst').disabled = $('nPrev').disabled = v === 0; $('nNext').disabled = $('nLast').disabled = G.view === null;
+}
+function setView(v) { v = Math.max(0, Math.min(G.sans.length, v)); G.view = v === G.sans.length ? null : v; select(-1); render(); }
+
+/* ---------- dialogs, buttons, keys ---------- */
+function dialog(title, text, buttons, extra = '') {
+  $('mT').textContent = title; $('mP').textContent = text; $('mX').innerHTML = extra;
+  $('mB').innerHTML = buttons.map(([l, , pri], i) => `<button class="btn ${pri ? 'pri' : ''}" data-i="${i}">${l}</button>`).join('');
+  $('mB').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; $('mMsg').hidden = true; const f = buttons[+b.dataset.i][1]; if (f) f(); };
+  $('mMsg').hidden = false; $('mB').lastElementChild.focus();
+}
+let toastT; function toast(t) { const el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (el.hidden = true), 2200); }
+function openNew() {
+  $('lvls').innerHTML = LEVELS.map((l, i) => `<label><input type="radio" name="lvl" value="${i}" ${i === G.level ? 'checked' : ''}><span>${l.name}<small>${l.note}</small></span></label>`).join('');
+  $('tcs').innerHTML = TCS.map((t) => `<label><input type="radio" name="tc" value="${t.id}" ${t.id === G.tc ? 'checked' : ''}><span>${t.b ? t.id : t.label}${t.k ? `<small>${t.k}</small>` : ''}</span></label>`).join('');
+  const f = $('fNew'); f.mode.value = G.mode; f.side.value = G.side || 'w'; $('botOpts').hidden = G.mode !== 'bot';
+  $('mNew').hidden = false; $('bStart').focus();
+}
+$('fNew').addEventListener('change', (e) => { if (e.target.name === 'mode') $('botOpts').hidden = e.target.value !== 'bot'; });
+$('fNew').addEventListener('submit', (e) => { e.preventDefault(); const f = e.target; $('mNew').hidden = true; newGame({ mode: f.mode.value, level: +f.lvl.value, side: f.side.value, tc: f.tc.value }); });
+$('bCancel').onclick = () => { $('mNew').hidden = true; };
+$('bNew').onclick = openNew;
+$('bUndo').onclick = undo;
+$('bHint').onclick = showHint;
+$('bFlip').onclick = () => { flipped = !flipped; render(); };
+$('nFirst').onclick = () => setView(0);
+$('nPrev').onclick = () => setView((G.view === null ? G.sans.length : G.view) - 1);
+$('nNext').onclick = () => setView((G.view === null ? G.sans.length : G.view) + 1);
+$('nLast').onclick = () => setView(G.sans.length);
+$('bResign').onclick = () => {
+  const loser = G.mode === 'bot' ? G.human : S.turn, n = names();
+  dialog('Resign this game?', G.mode === 'bot' ? 'The bot will be credited with the win.' : `${n[loser]} resigns and ${n[loser === 'w' ? 'b' : 'w']} wins.`, [['Keep playing', null], ['Resign', () => { end(loser === 'w' ? '0-1' : '1-0', 'resignation'); render(); save(); }, true]]);
+};
+$('bDraw').onclick = () => {
+  if (G.mode === 'local') return dialog('Agree to a draw?', 'Both players accept a draw and the game ends.', [['Keep playing', null], ['Agree draw', () => { end('1/2-1/2', 'agreement'); render(); save(); }, true]]);
+  const botSide = G.human === 'w' ? 'b' : 'w', ev = (botSide === 'w' ? 1 : -1) * E.evalWhite(S);
+  if (ev < -80 || (G.sans.length > 60 && Math.abs(ev) < 40)) { end('1/2-1/2', 'agreement'); render(); save(); } else toast('The bot declined your draw offer');
+};
+function pgn() {
+  const d = new Date(), n = names(), date = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+  const res = G.result ? G.result.result : '*';
+  let mv = ''; G.sans.forEach((s, i) => { mv += (i % 2 ? '' : `${i / 2 + 1}. `) + s + ' '; });
+  return `[Event "Casual game"]\n[Site "Sixty-Four"]\n[Date "${date}"]\n[White "${n.w}"]\n[Black "${n.b}"]\n[TimeControl "${G.tc === 'none' ? '-' : G.tc}"]\n[Result "${res}"]\n\n${mv}${res}`;
+}
+$('bPgn').onclick = () => {
+  const text = pgn();
+  const fallback = () => { dialog('Game record (PGN)', 'Select the text and copy it.', [['Close', null, true]], '<textarea readonly id="pgnT"></textarea>'); $('pgnT').value = text; $('pgnT').select(); };
+  try { navigator.clipboard.writeText(text).then(() => toast('PGN copied'), fallback); } catch (err) { fallback(); }
+};
+document.addEventListener('keydown', (e) => {
+  if (!$('mRep').hidden) { if (e.key === 'Escape') $('mRep').hidden = true; return; }
+  if (!$('mNew').hidden || !$('mMsg').hidden) { if (e.key === 'Escape') { $('mNew').hidden = true; $('mMsg').hidden = true; } return; }
+  if (MODE === 'master' && M && M.state === 'done' && /^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key)) { const v = M.view === null ? M.ply : M.view; msView(e.key === 'ArrowLeft' ? v - 1 : e.key === 'ArrowRight' ? v + 1 : e.key === 'Home' ? 0 : M.line.length); return; }
+  if (MODE !== 'play') { if (e.key === 'Escape') { select(-1); render(); } return; }
+  const v = G.view === null ? G.sans.length : G.view;
+  if (e.key === 'ArrowLeft') setView(v - 1); else if (e.key === 'ArrowRight') setView(v + 1);
+  else if (e.key === 'Home') setView(0); else if (e.key === 'End') setView(G.sans.length);
+  else if (e.key === 'Escape') { select(-1); render(); }
+});
+
+/* ---------- puzzles ---------- */
+const PKEY = 'sixty-four-puzzles';
+let prog = { rating: 1200, solved: 0, streak: 0, done: {}, hist: [], theme: 'All' };
+const THEMES = [['All', 'All'], ['Mate in 1', 'Mate in 1'], ['Mate in 2', 'Mate in 2'], ['Mate in 3', 'Mate in 3'], ['Fork', 'Fork'], ['Promotion', 'Promotion'], ['Winning material', 'Win material']];
+const inTheme = () => (prog.theme === 'All' ? PZ : PZ.filter((p) => p.theme === prog.theme));
+function drawFilter() {
+  const n = (t) => (t === 'All' ? PZ.length : PZ.filter((p) => p.theme === t).length);
+  $('pzF').innerHTML = THEMES.filter(([t]) => n(t)).map(([t, label]) => `<button type="button" data-t="${t}" aria-pressed="${prog.theme === t}">${label}<small>${n(t)}</small></button>`).join('');
+}
+try { const st = JSON.parse(localStorage.getItem(PKEY)); if (st && typeof st.rating === 'number') prog = Object.assign(prog, st); } catch (err) { /* fresh start */ }
+const saveProg = () => { try { localStorage.setItem(PKEY, JSON.stringify(prog)); } catch (err) { /* storage unavailable */ } };
+const uciOf = (m) => E.sqName(m.from) + E.sqName(m.to) + (m.promo || '');
+const findUci = (s, u) => E.moves(s).find((m) => uciOf(m) === u);
+const sideName = (c) => (c === 'w' ? 'White' : 'Black');
+function setMode(m) {
+  if (m === MODE) return;
+  if (MODE === 'play') {
+    // pause the game clock while away; it starts again with the next move
+    if (G.turnStart) { G.clk[G.clk.length - 1][S.turn] -= Date.now() - G.turnStart; G.turnStart = null; G.live = false; }
+    botId++; hintId++; playFlip = flipped; save();
+  }
+  MODE = m; pzRun++; msRun++; opRun++; egRun++; txRun++; select(-1); hint = null; $('promo').hidden = true; pendingPromo = null;
+  document.body.classList.toggle('pz', m === 'puzzle'); document.body.classList.toggle('ms', m === 'master'); document.body.classList.toggle('op', m === 'open'); document.body.classList.toggle('eg', m === 'end'); document.body.classList.toggle('tx', m === 'tactic');
+  for (const [id, mm] of [['tPlay', 'play'], ['tPuz', 'puzzle'], ['tTx', 'tactic'], ['tMs', 'master'], ['tOp', 'open'], ['tEg', 'end']]) { if (mm === m) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current'); }
+  { const n = document.querySelector('.tabs'), a = n.querySelector('[aria-current]'); if (a && n.scrollWidth > n.clientWidth) n.scrollLeft = a.offsetLeft - n.clientWidth / 2 + a.offsetWidth / 2; } // narrow phones: keep the current tab in view
+  if (m === 'puzzle') { $('sum').textContent = 'Puzzles'; startPuzzle(); }
+  else if (m === 'master') { $('sum').textContent = 'World Championship games'; msEnter(); }
+  else if (m === 'open') { $('sum').textContent = 'Opening trainer'; opEnter(); }
+  else if (m === 'end') { $('sum').textContent = 'Endgame trainer'; egEnter(); }
+  else if (m === 'tactic') { $('sum').textContent = 'Tactics trainer'; txEnter(); }
+  else { $('tPlay').setAttribute('aria-current', 'page'); flipped = playFlip; P = null; sync(); render(); maybeBot(); }
+}
+const recent = []; // puzzles shown this visit, so skipping does not cycle through the same few
+function pickPuzzle() {
+  if (!PZ.some((p) => p.theme === prog.theme)) prog.theme = 'All';
+  const base = inTheme(), open = base.filter((p) => !(p.id in prog.done));
+  let pool = (open.length ? open : base).filter((p) => !recent.includes(p.id));
+  if (!pool.length) { recent.length = 0; pool = (open.length ? open : base).filter((p) => !P || p.id !== P.p.id); }
+  if (!pool.length) pool = base.slice();
+  pool.sort((a, b) => Math.abs(a.rating - prog.rating) - Math.abs(b.rating - prog.rating));
+  return pool[Math.floor(Math.random() * Math.min(5, pool.length))] || PZ[0];
+}
+function startPuzzle(p) {
+  if (!PZ) {
+    $('pzT').textContent = 'Loading puzzles…'; $('pzP').textContent = '';
+    fetch('puzzles.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then((list) => { PZ = list; drawFilter(); if (MODE === 'puzzle') startPuzzle(); })
+      .catch(() => { $('pzT').textContent = 'Puzzles could not load'; $('pzP').textContent = 'Reload the page to try again.'; });
+    return;
+  }
+  p = p || pickPuzzle();
+  if (!recent.includes(p.id)) { recent.push(p.id); if (recent.length > 40) recent.shift(); }
+  const id = ++pzRun, s = E.load(p.fen), setup = findUci(s, p.setup);
+  P = { p, id, me: s.turn === 'w' ? 'b' : 'w', step: 0, state: 'intro', failed: false, rated: p.id in prog.done, delta: null, last: [], mark: null, hint: 0 };
+  S = s; flipped = P.me === 'b'; select(-1); hint = null; render();
+  setTimeout(() => { if (id !== pzRun) return; E.make(S, setup); P.last = [setup.from, setup.to]; P.state = 'solving'; sound(setup.cap ? 'cap' : 'move'); render(); }, 700);
+}
+function rate(win) {
+  if (P.rated) return; P.rated = true;
+  const exp = 1 / (1 + 10 ** ((P.p.rating - prog.rating) / 400)), d = Math.round(32 * ((win ? 1 : 0) - exp));
+  prog.rating += d; P.delta = d; prog.done[P.p.id] = win ? 1 : 0; prog.hist = prog.hist.concat(win ? 1 : 0).slice(-20);
+  if (win) { prog.solved++; prog.streak++; } else prog.streak = 0;
+  saveProg();
+}
+function miss() { if (!P.failed) { P.failed = true; rate(false); } }
+function puzMove(m) {
+  const id = P.id, prevLast = P.last, u = uciOf(m), final = P.step === P.p.line.length - 1;
+  sel = -1; targets = []; hint = null; P.hint = 0;
+  E.make(S, m); P.last = [m.from, m.to];
+  const mate = E.inCheck(S) && !E.moves(S).length;
+  sound(m.cap ? 'cap' : E.inCheck(S) ? 'chk' : 'move');
+  if (u === P.p.line[P.step] || (final && mate)) {
+    P.step++; P.mark = { sq: m.to, cls: 'good' };
+    if (P.step >= P.p.line.length) { P.state = 'done'; if (!P.failed) rate(true); return render(); }
+    P.state = 'reply'; render();
+    setTimeout(() => { if (!P || id !== P.id) return; const r = findUci(S, P.p.line[P.step]); E.make(S, r); P.last = [r.from, r.to]; P.step++; P.mark = null; P.state = 'solving'; sound(r.cap ? 'cap' : 'move'); render(); }, 550);
+  } else {
+    miss(); P.state = 'wrong'; P.mark = { sq: m.to, cls: 'bad' }; render();
+    setTimeout(() => { if (!P || id !== P.id) return; E.unmake(S, m); P.last = prevLast; P.mark = null; P.state = 'solving'; render(); }, 850);
+  }
+}
+function showSolution() {
+  if (!P || P.state === 'done' || P.state === 'intro') return;
+  miss(); const id = P.id; P.state = 'showing'; P.mark = null; hint = null; select(-1); render();
+  const stepOn = () => {
+    if (!P || id !== P.id) return;
+    if (P.step >= P.p.line.length) { P.state = 'done'; return render(); }
+    const m = findUci(S, P.p.line[P.step]); E.make(S, m); P.last = [m.from, m.to]; P.step++; sound(m.cap ? 'cap' : 'move'); render(); setTimeout(stepOn, 700);
+  };
+  setTimeout(stepOn, 300);
+}
+function puzPanel() {
+  const st = P ? P.state : 'intro', who = P ? sideName(P.me) : '';
+  let t = 'Get ready', d = 'Your opponent is about to move.';
+  if (st === 'solving') { t = P.step ? 'Correct, keep going' : `Find the best move for ${who}`; d = P.step ? 'Find the next move.' : P.p.mate ? `${who} can force checkmate.` : `${who} can win material.`; }
+  if (st === 'reply') { t = 'Correct'; d = 'Your opponent replies…'; }
+  if (st === 'wrong') { t = 'Not the move'; d = 'Try again. Taking a second try counts as a miss.'; }
+  if (st === 'showing') { t = 'Solution'; d = 'Watch the winning line.'; }
+  if (st === 'done') { t = P.failed ? 'Puzzle complete' : 'Solved'; d = `${P.p.theme}. ${P.failed ? 'Try the next one.' : 'Well found.'}`; }
+  if (st === 'solving' && P.hint) d = P.hint === 1 ? `Hint: move the piece on ${E.sqName(hint[0])}.` : `Hint: ${E.sqName(hint[0])} to ${E.sqName(hint[1])}.`;
+  $('pzT').textContent = t; $('pzP').textContent = d;
+  $('pzR').textContent = prog.rating; $('pzS').textContent = prog.solved; $('pzK').textContent = prog.streak;
+  const dl = P && P.delta !== null ? P.delta : null;
+  $('pzD').textContent = dl === null ? '' : (dl >= 0 ? '+' : '') + dl; $('pzD').className = 'delta ' + (dl === null ? '' : dl >= 0 ? 'up' : 'dn');
+  const left = PZ ? inTheme().filter((p) => !(p.id in prog.done)).length : 0, tl = (THEMES.find(([t]) => t === prog.theme) || THEMES[0])[1];
+  $('pzI').textContent = P ? `Puzzle ${P.p.id} · rated ${P.p.rating}${P.rated && !(P.delta !== null) ? ' · played before, not rated' : ''} · ${left} unplayed in ${tl === 'All' ? 'all themes' : tl}` : '';
+  $('pzH').innerHTML = prog.hist.map((x) => `<i class="${x ? 'ok' : 'no'}" title="${x ? 'Solved' : 'Missed'}"></i>`).join('');
+  $('pzHint').disabled = st !== 'solving'; $('pzSol').disabled = !P || st === 'done' || st === 'intro' || st === 'showing';
+  $('pzRetry').disabled = !P || !(st === 'done' || P.failed); $('pzNext').disabled = !PZ;
+}
+$('pzHint').onclick = () => {
+  if (!P || P.state !== 'solving') return;
+  const m = findUci(S, P.p.line[P.step]); miss(); P.hint = Math.min(2, P.hint + 1);
+  hint = P.hint === 1 ? [m.from] : [m.from, m.to]; render();
+};
+$('pzSol').onclick = showSolution;
+$('pzF').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b || !PZ) return;
+  prog.theme = b.dataset.t; saveProg();
+  for (const x of $('pzF').children) x.setAttribute('aria-pressed', String(x === b));
+  // keep the current puzzle if it already fits and is still in progress; otherwise start one from the theme
+  if (!P || P.state === 'done' || (prog.theme !== 'All' && P.p.theme !== prog.theme)) startPuzzle(); else puzPanel();
+});
+$('pzRetry').onclick = () => startPuzzle(P.p);
+$('pzNext').onclick = () => startPuzzle();
+/* ---------- masters: guess the moves of World Championship games ---------- */
+const MKEY = 'sixty-four-masters';
+let MS = null, M = null, msRun = 0, mpref = { cat: 'o', mt: null, gi: 0, me: 'w', from: 1, op: '', best: {} };
+try { const st = JSON.parse(localStorage.getItem(MKEY)); if (st && typeof st === 'object') mpref = Object.assign(mpref, st, { best: Object.assign({}, st.best) }); } catch (err) { /* fresh start */ }
+const saveM = () => { try { localStorage.setItem(MKEY, JSON.stringify(mpref)); } catch (err) { /* storage unavailable */ } };
+const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const half = (x) => (Math.floor(x) || (x % 1 ? '' : '0')) + (x % 1 ? '½' : '');
+// Chinese names are written family name first
+const FAMILY_FIRST = ['Ding Liren', 'Hou Yifan', 'Ju Wenjun', 'Tan Zhongyi', 'Lei Tingjie', 'Wang Hao', 'Wei Yi', 'Zhu Jiner'];
+// players known by their given name
+const SHORT = { 'Gukesh D': 'Gukesh', 'Praggnanandhaa R': 'Praggnanandhaa', 'Vaishali Rameshbabu': 'Vaishali', 'Vidit Gujrathi': 'Vidit', 'Humpy Koneru': 'Humpy', 'Divya Deshmukh': 'Divya', 'Koneru, Humpy': 'Humpy', 'Deshmukh, Divya': 'Divya' };
+// World Cup names are written "Surname, Given"
+const sur = (n) => SHORT[n] || (n.includes(',') ? n.split(',')[0] : FAMILY_FIRST.includes(n) ? n.split(' ')[0] : n.split(' ').pop());
+const catOf = (x) => (['w', 'c', 'k'].includes(x.cat) ? x.cat : 'o');
+// the newest open event of a category (in Candidates and the World Cup, the women's events come after the open ones)
+const latest = (cat) => { const l = MS.filter((x) => catOf(x) === cat); return l.filter((x) => !/^(cw|ww)/.test(x.id)).pop() || l.pop(); };
+const resText = (r) => (r === '1/2-1/2' ? '½–½' : r.replace('-', '–'));
+const gLabel = (g, mt) => (mt && mt.kind === 't' ? `Round ${g.n}` : mt && mt.kind === 'k' ? g.lab : `${g.rapid ? 'Rapid game' : 'Game'} ${g.n}`);
+// World Cup: knockout rounds, each a two-game match and its tiebreak games
+const rName = (n, mt) => (n === mt.rounds ? 'Final' : n === mt.rounds - 1 ? 'Semi-finals' : n === mt.rounds - 2 ? 'Quarter-finals' : `Round ${n}`);
+const pairKey = (n, a, b) => `${n}|${[a, b].sort().join('|')}`;
+function prepK(mt, data) {
+  mt.games = data.games; mt.matchOf = new Map(data.matches.map((m) => [pairKey(m.n, m.p[0], m.p[1]), m]));
+  const count = new Map();
+  for (const g of mt.games) {
+    const k = pairKey(g.n, g.w, g.b), c = count.get(k) || {};
+    count.set(k, c); g.mk = k;
+    if (g.tb) c[g.tb] = (c[g.tb] || 0) + 1;
+    g.lab = !g.tb ? `Game ${g.gn}` : g.tb === 'armageddon' ? 'Armageddon' : `${g.tb[0].toUpperCase() + g.tb.slice(1)} ${c[g.tb]}`;
+  }
+}
+// "Final: Carlsen beat Praggnanandhaa 2½–1½ (after tiebreaks)"
+function kMatchLine(mt, g) {
+  const m = mt.matchOf.get(g.mk); if (!m) return '';
+  const fin = g.n === mt.rounds && [g.w, g.b].includes(mt.final.w) && [g.w, g.b].includes(mt.final.l);
+  const stage = g.n === mt.rounds ? (fin ? 'Final' : 'Match for 3rd place') : rName(g.n, mt);
+  const tb = mt.games.some((x) => x.mk === g.mk && x.tb);
+  return `${stage}: ${sur(m.p[0])} beat ${sur(m.p[1])} ${half(m.s[0])}–${half(m.s[1])}${tb ? ' after tiebreaks' : ''}${m.ff ? ' (one game was forfeited and is not here)' : ''}.`;
+}
+const mvNo = (ply) => `${Math.floor(ply / 2) + 1}${ply % 2 ? '...' : '.'}`;
+function matchLine(mt) {
+  if (mt.kind === 'k') {
+    const f = mt.final, cl = `${half(f.cl[0])}–${half(f.cl[1])}`;
+    return `${sur(f.w)} beat ${sur(f.l)} in the final${f.tb ? `: ${cl} in the classical games, ${half(f.tb[0])}–${half(f.tb[1])} in the tiebreak` : ` ${cl}`}.${mt.third ? ` ${sur(mt.third)} took 3rd place.` : ''} ${mt.count} games in ${mt.rounds} rounds.`;
+  }
+  if (mt.kind === 't') {
+    const [a, b] = mt.score, ties = mt.score.filter((x) => x === b).length;
+    return `${sur(mt.players[0])} won with ${half(a)}/14, ${half(a - b)} ahead of ${ties > 1 ? `${ties} players` : sur(mt.players[1])}.`;
+  }
+  const cl = mt.games.filter((g) => !g.rapid), sc = Object.fromEntries(mt.players.map((p) => [p, 0]));
+  for (const g of cl) { if (g.r === '1-0') sc[g.w] += 1; else if (g.r === '0-1') sc[g.b] += 1; else { sc[g.w] += .5; sc[g.b] += .5; } }
+  const [a, b] = mt.players.slice().sort((x, y) => sc[y] - sc[x]), s = `${half(sc[a])}–${half(sc[b])}`;
+  if (mt.live) return sc[a] === sc[b] ? `Level at ${s} after ${cl.length} games.` : `${sur(a)} leads ${s} after ${cl.length} games.`;
+  if (sc[a] === sc[b]) return `Tied ${s} in the classical games. ${sur(mt.winner)} won the rapid tiebreak ${mt.tb}${mt.tbIn ? '' : ' (rapid games not included here)'}.`;
+  return `${sur(a)} won ${s}.`;
+}
+function msEnter() {
+  if (!MS) {
+    msRender(); $('msT').textContent = 'Loading games…'; $('msP').textContent = '';
+    const load = (f) => fetch(f).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+    // the Candidates and World Cup lists are separate files; if one fails, the championships still work
+    Promise.all([load('masters.json'), load('candidates.json').catch(() => []), load('worldcup.json').catch(() => [])])
+      .then(([list, cand, wc]) => {
+        MS = list.concat(cand, wc);
+        $('msK').querySelector('[value=c]').disabled = !cand.length; $('msK').querySelector('[value=k]').disabled = !wc.length;
+        if (MODE === 'master') msStart();
+      })
+      .catch(() => { $('msT').textContent = 'Games could not load'; $('msP').textContent = 'Reload the page to try again.'; });
+    return;
+  }
+  if (!M) return msStart();
+  // coming back: pick up from the last position reached
+  S = E.load(M.fens[M.ply]); flipped = M.me === 'b'; M.mark = null; msNext(400);
+}
+let msLoad = 0, msNote = '';
+/* Opening filter. Every game's opening is named from its moves (tools/add-openings.js, Lichess opening table).
+   mpref.op is '' (all), 'f:<family>' such as "f:Sicilian Defense", or 'v:<family: variation>'.
+   The filter is kept when the event changes; an event with no such games shows all its games. */
+const opFam = (n) => (n || '').split(/[:,]/)[0].trim();
+const opVar = (n) => (n || '').split(',')[0].trim();
+const opOk = (g) => { const p = mpref.op || ''; return !p || (p[0] === 'f' ? opFam(g.open) : opVar(g.open)) === p.slice(2); };
+const opOn = (mt) => !!mpref.op && !!mt.games && mt.games.some(opOk);
+const opName = (p) => p.slice(2);
+function msStart() {
+  const mt = MS.find((x) => x.id === mpref.mt) || latest(['w', 'c', 'k'].includes(mpref.cat) && latest(mpref.cat) ? mpref.cat : 'o');
+  // a World Cup's games are in a file of their own, read the first time it is opened
+  if (mt.file && !mt.games) {
+    const id = ++msLoad; msRun++;
+    $('msT').textContent = 'Loading games…'; $('msP').textContent = '';
+    fetch(mt.file).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then((data) => { prepK(mt, data); msNote = ''; if (id === msLoad && MODE === 'master') msStart(); })
+      .catch(() => {
+        if (id !== msLoad) return;
+        // back to the game that was open before (or the newest championship)
+        msNote = 'Those games could not load. Pick the event again to retry.';
+        mpref.mt = M ? M.mt.id : null; mpref.cat = M ? catOf(M.mt) : 'o'; mpref.gi = M ? M.gi : 0;
+        if (MODE === 'master') msStart();
+      });
+    return;
+  }
+  msLoad++;
+  mpref.cat = catOf(mt);
+  let gi = Math.min(Math.max(0, mpref.gi | 0), mt.games.length - 1);
+  if (opOn(mt) && !opOk(mt.games[gi])) gi = mt.games.findIndex(opOk); // the filter picks the event's first game in that opening
+  const g = mt.games[gi], me = mpref.me === 'b' ? 'b' : 'w';
+  mpref.mt = mt.id; mpref.gi = gi; mpref.me = me; saveM();
+  const s = E.load(E.START), line = [], fens = [E.START];
+  for (const san of g.mv.split(' ')) {
+    const m = E.moves(s).find((x) => E.san(s, x) === san); if (!m) break;
+    line.push({ u: uciOf(m), from: m.from, to: m.to, san }); E.make(s, m); fens.push(E.fen(s));
+  }
+  const p0 = Math.max(0, Math.min(2 * ((+mpref.from || 1) - 1), line.length - 2));
+  M = { mt, g, gi, me, line, fens, ply: p0, start: p0, res: [], state: 'reply', hint: 0, missed: false, guessPly: -1, mark: null, view: null, wrong: '', saved: false, verdict: null, ev: {} };
+  S = E.load(fens[p0]); flipped = me === 'b'; select(-1); hint = null; msNext(500);
+}
+function msNext(delay) {
+  const id = ++msRun;
+  if (M.ply >= M.line.length) { M.state = 'done'; msFinish(); return render(); }
+  if (S.turn === M.me) {
+    // a new move to find resets the miss and hint; coming back to the same move keeps them
+    if (M.guessPly !== M.ply) { M.guessPly = M.ply; M.missed = false; M.hint = 0; }
+    const l = M.line[M.ply]; M.state = 'guess'; hint = M.hint ? (M.hint === 1 ? [l.from] : [l.from, l.to]) : null; return render();
+  }
+  M.state = 'reply'; render();
+  setTimeout(() => {
+    if (id !== msRun || MODE !== 'master') return;
+    const m = findUci(S, M.line[M.ply].u); E.make(S, m); M.ply++; M.mark = null;
+    sound(m.cap ? 'cap' : E.inCheck(S) ? 'chk' : 'move'); msNext(450);
+  }, delay);
+}
+function msMove(m) {
+  const l = M.line[M.ply]; sel = -1; targets = []; hint = null;
+  if (uciOf(m) === l.u) {
+    E.make(S, m); M.res[M.ply] = M.missed ? 0 : 1; M.ply++; M.mark = { sq: m.to, cls: 'good' };
+    sound(m.cap ? 'cap' : E.inCheck(S) ? 'chk' : 'move'); return msNext(550);
+  }
+  const id = ++msRun; M.missed = true; M.wrong = E.san(S, m); E.make(S, m); M.mark = { sq: m.to, cls: 'bad' }; M.state = 'wrong';
+  msJudge(M.ply, uciOf(m), M.wrong, E.fen(S));
+  sound('move'); render();
+  setTimeout(() => { if (id !== msRun || MODE !== 'master') return; E.unmake(S, m); M.mark = null; M.state = 'guess'; render(); }, 850);
+}
+/* Engine verdict on a wrong guess: the guessed move and the game move are each scored by Stockfish
+   (the built-in engine if Stockfish cannot load), and the guess is graded on the same scale as game review:
+   how much it lowers the guesser's chance of winning compared with the game move. */
+let msJudgeId = 0;
+const msFmt = (cp) => {
+  if (Math.abs(cp) > E.MATE - 1000) { const n = Math.ceil((E.MATE - Math.abs(cp)) / 2); return n ? (cp > 0 ? `mates in ${n}` : `gets mated in ${n}`) : 'checkmate'; }
+  return (cp >= 0 ? '+' : '−') + (Math.abs(cp) / 100).toFixed(1);
+};
+async function msJudge(ply, u, san, fenGuess) {
+  const mm = M, id = ++msJudgeId;
+  mm.verdict = { ply, text: `Checking ${san} with the engine…` };
+  const ok = await sfLoad(), who = ok && sfW ? 'Stockfish' : 'The built-in engine';
+  // score for the guesser after a move: the engine scores the position for the opponent, who is to move
+  const after = async (fen) => {
+    const t = E.load(fen);
+    if (!E.moves(t).length) return E.inCheck(t) ? E.MATE : 0;
+    const r = ok && sfW ? await sfEval(fen) : null;
+    if (r) return -r.score;
+    const o = await ask(fen, { depth: 12, ms: 350 }); return -o.score;
+  };
+  const gk = ply + ':game';
+  if (mm.ev[gk] == null) mm.ev[gk] = await after(mm.fens[ply + 1]);
+  if (mm.ev[ply + ':' + u] == null) mm.ev[ply + ':' + u] = await after(fenGuess);
+  if (id !== msJudgeId || M !== mm || mm.ply !== ply) return; // a newer guess, another game, or the move was found meanwhile
+  const g = mm.ev[ply + ':' + u], gv = mm.ev[gk], drop = E.winPct(gv) - E.winPct(g);
+  const nums = `scores for ${sur(mm.me === 'w' ? mm.g.w : mm.g.b)}: ${san} ${msFmt(g)}, game move ${msFmt(gv)}`;
+  const say = drop <= -5 ? `${san} is stronger than the game move`
+    : drop < 5 ? `${san} is about as good as the game move`
+    : drop < 10 ? `${san} is an inaccuracy` : drop < 20 ? `${san} is a mistake` : `${san} is a blunder`;
+  mm.verdict = { ply, text: `${who}: ${say} (${nums}).` };
+  if (MODE === 'master') render();
+}
+const msScore = () => { let r = 0, t = 0; M.res.forEach((x) => { if (x !== undefined) { t++; r += x; } }); return { r, t }; };
+const msKey = () => `${M.mt.id}-${M.gi}-${M.me}`;
+function msFinish() {
+  if (M.saved) return; M.saved = true;
+  const { r, t } = msScore(), b = mpref.best[msKey()];
+  if (t && (!b || r / t > b.r / b.t)) { mpref.best[msKey()] = { r, t }; saveM(); }
+}
+function msView(v) {
+  if (!M || M.state !== 'done') return;
+  v = Math.max(0, Math.min(M.line.length, v)); M.view = v === M.line.length ? null : v; render();
+}
+function msRender() {
+  if (!M) { drawBoard(E.load(E.START), [], false, null); $('arrows').innerHTML = ''; $('plTop').innerHTML = ''; $('plBot').innerHTML = ''; return; }
+  const v = M.view, ply = v === null ? M.ply : v, s = v === null ? S : E.load(M.fens[v]);
+  const last = ply > 0 ? [M.line[ply - 1].from, M.line[ply - 1].to] : [];
+  drawBoard(s, last, v === null, v === null ? M.mark : null); $('arrows').innerHTML = '';
+  const bar = (side) => `<div class="av">${pieceSvg(side === 'w' ? 'K' : 'k')}</div><div class="who"><span class="nm">${esc(side === 'w' ? M.g.w : M.g.b)}</span><span class="cap">${side === M.me ? 'You guess these moves' : ''}</span></div>`;
+  $('plTop').innerHTML = bar(flipped ? 'w' : 'b'); $('plBot').innerHTML = bar(flipped ? 'b' : 'w');
+  msPanel();
+}
+function msPanel() {
+  const { mt, g, me } = M, myName = sur(me === 'w' ? g.w : g.b), oppName = sur(me === 'w' ? g.b : g.w), st = M.state;
+  const prev = M.ply - 1, prevMine = prev >= M.start && M.res[prev] !== undefined;
+  let t = '', d = '';
+  if (st === 'reply') { t = prevMine && M.res[prev] ? `Correct: ${mvNo(prev)} ${M.line[prev].san}` : M.ply === M.start ? 'Get ready' : `${oppName} to move`; d = `${oppName} replies as in the game…`; }
+  if (st === 'guess') {
+    t = `Find ${myName}'s move`;
+    d = M.hint ? (M.hint === 1 ? `Hint: move the piece on ${E.sqName(hint[0])}. Hinted moves do not count as found.` : `Hint: ${E.sqName(hint[0])} to ${E.sqName(hint[1])}.`)
+      : `Move ${mvNo(M.ply)} Play the move ${myName} chose in the game.`;
+  }
+  const vd = M.verdict && M.verdict.ply === M.ply ? M.verdict.text : '';
+  if (st === 'wrong') { t = 'Not the game move'; d = `${M.wrong} was not played here. ${vd || 'Try again, or press Show move.'}`; }
+  if (st === 'guess' && vd) d = `${vd} ${M.hint ? d : 'Try again, or press Show move.'}`;
+  if (st === 'done') { const { r, t: n } = msScore(); t = 'Game complete'; d = `${resText(g.r)}. You found ${r} of ${n} moves on the first try${n ? ` (${Math.round(100 * r / n)}%)` : ''}. Step through the game with the arrows.`; }
+  $('msT').textContent = t; $('msP').textContent = d;
+  for (const r of $('msK').querySelectorAll('input')) r.checked = r.value === catOf(mt);
+  $('sum').textContent = { c: 'Candidates Tournament games', k: 'World Cup games' }[catOf(mt)] || 'World Championship games';
+  $('msM').innerHTML = MS.filter((x) => catOf(x) === catOf(mt)).map((x) => `<button type="button" data-m="${esc(x.id)}" aria-pressed="${x === mt}">${esc(x.label || x.id)}${x.live ? '<small>live</small>' : ''}</button>`).join('');
+  const k = mt.kind === 'k', yr = (mt.label || '').slice(0, 4);
+  const head = mt.kind === 't' ? `${/^cw/.test(mt.id) ? "Women's Candidates" : 'Candidates Tournament'} ${mt.label.replace(" Women's", '')}`
+    : k ? `FIDE ${/^ww/.test(mt.id) ? "Women's " : ''}World Cup ${yr}` : mt.players.map(sur).join(' vs ');
+  const table = mt.kind === 't' ? `<br>${esc(mt.players.map((p, i) => `${sur(p)} ${half(mt.score[i])}`).join(' · '))}` : k ? `<br>${esc(kMatchLine(mt, g))}` : '';
+  const opNote = mpref.op && !opOn(mt) ? `No ${opName(mpref.op)} games in this event, so all its games are listed.` : '';
+  $('msC').innerHTML = `${msNote ? `${esc(msNote)}<br>` : ''}${opNote ? `${esc(opNote)}<br>` : ''}<b>${esc(head)}</b> · ${esc(mt.place)}${mt.kind === 't' || k ? '' : `, ${esc(mt.label || mt.id)}`}<br>${esc(matchLine(mt))}${table}${mt.note ? `<br>${esc(mt.note)}` : ''}`;
+  const opt = (x, i) => { const b = mpref.best[`${mt.id}-${i}-w`] || mpref.best[`${mt.id}-${i}-b`]; return `<option value="${i}" ${i === M.gi ? 'selected' : ''}>${esc(gLabel(x, mt))} · ${esc(sur(x.w))}–${esc(sur(x.b))} ${esc(resText(x.r))}${b ? ' · practised' : ''}</option>`; };
+  // the opening list: families by number of games, and the variations of the family that is picked
+  const on = opOn(mt), shown = (x) => !on || opOk(x), cnt = (f, key) => { const c = new Map(); for (const x of mt.games) { const v = f(x.open); if (v) c.set(v, (c.get(v) || 0) + 1); } return [...c].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])); };
+  const pick = mpref.op || '', pickFam = pick ? opFam(opName(pick)) : '';
+  let oh = `<option value="">All openings · ${mt.games.length} games</option>`;
+  if (pick && !on) oh += `<option value="${esc(pick)}" selected>${esc(opName(pick))} · none in this event</option>`;
+  for (const [f, c] of cnt(opFam)) {
+    oh += `<option value="${esc('f:' + f)}" ${pick === 'f:' + f ? 'selected' : ''}>${esc(f)} · ${c}</option>`;
+    if (f === pickFam) for (const [v, n] of cnt(opVar)) if (opFam(v) === f && v !== f) oh += `<option value="${esc('v:' + v)}" ${pick === 'v:' + v ? 'selected' : ''}>— ${esc(v.slice(f.length).replace(/^:\s*/, ''))} · ${n}</option>`;
+  }
+  $('msOp').innerHTML = oh;
+  $('msRd').hidden = !k;
+  if (k) {
+    // a World Cup has hundreds of games: pick the round, then the game, listed under its match
+    const rounds = [...new Set(mt.games.filter(shown).map((x) => x.n))];
+    $('msRd').innerHTML = rounds.map((n) => `<option value="${n}" ${n === g.n ? 'selected' : ''}>${esc(n === mt.rounds ? 'Final and match for 3rd place' : rName(n, mt))} · ${((c) => `${c} game${c === 1 ? '' : 's'}`)(mt.games.filter((x) => x.n === n && shown(x)).length)}</option>`).join('');
+    let h = '', open = null;
+    mt.games.forEach((x, i) => {
+      if (x.n !== g.n || !shown(x)) return;
+      if (x.mk !== open) { const m = mt.matchOf.get(x.mk); h += `${open ? '</optgroup>' : ''}<optgroup label="${esc(m ? `${sur(m.p[0])} beat ${sur(m.p[1])} ${half(m.s[0])}–${half(m.s[1])}` : `${sur(x.w)} vs ${sur(x.b)}`)}">`; open = x.mk; }
+      h += opt(x, i);
+    });
+    $('msG').innerHTML = h + '</optgroup>';
+  } else $('msG').innerHTML = mt.games.map((x, i) => (shown(x) ? opt(x, i) : '')).join('');
+  $('msSide').innerHTML = ['w', 'b'].map((c) => `<option value="${c}" ${c === me ? 'selected' : ''}>Guess ${c === 'w' ? 'White' : 'Black'}: ${esc(sur(c === 'w' ? g.w : g.b))}</option>`).join('');
+  $('msFrom').value = String(mpref.from || 1);
+  const { r, t: n } = msScore(), best = mpref.best[msKey()];
+  $('msR').textContent = `${r}/${n}`; $('msPct').textContent = n ? Math.round(100 * r / n) + '%' : '–'; $('msB').textContent = best ? Math.round(100 * best.r / best.t) + '%' : '–';
+  const cur = M.view === null ? M.ply : M.view;
+  let h = '<ol>';
+  for (let i = 0; i < M.ply; i += 2) {
+    const b = (j) => j < M.ply ? `<button data-ply="${j + 1}" class="${cur === j + 1 ? 'cur ' : ''}${M.res[j] === 1 ? 'ok' : M.res[j] === 0 ? 'no' : ''}" ${st === 'done' ? '' : 'tabindex="-1"'}>${M.line[j].san}</button>` : '<span></span>';
+    h += `<li><span class="n">${i / 2 + 1}.</span>${b(i)}${b(i + 1)}</li>`;
+  }
+  $('msMv').innerHTML = M.ply ? h + '</ol>' : `<div class="empty">${esc(gLabel(g, mt))}${g.date ? `, played ${esc(g.date.replace(/\./g, '-'))}` : ''}${g.open ? `. ${esc(g.eco ? g.eco + ' ' : '')}${esc(g.open)}` : ''}. Moves appear here; the ones you find turn green, missed ones red.</div>`;
+  const c = $('msMv').querySelector('.cur'); if (c) c.scrollIntoView({ block: 'nearest' }); else $('msMv').scrollTop = $('msMv').scrollHeight;
+  const done = st === 'done', v = M.view === null ? M.line.length : M.view;
+  $('msN0').disabled = $('msN1').disabled = !done || v === 0; $('msN2').disabled = $('msN3').disabled = !done || v === M.line.length;
+  $('msHint').disabled = $('msShow').disabled = st !== 'guess';
+}
+$('msHint').onclick = () => {
+  if (!M || M.state !== 'guess') return;
+  const l = M.line[M.ply]; M.missed = true; M.hint = Math.min(2, M.hint + 1); hint = M.hint === 1 ? [l.from] : [l.from, l.to]; render();
+};
+$('msShow').onclick = () => {
+  if (!M || M.state !== 'guess') return;
+  const m = findUci(S, M.line[M.ply].u); E.make(S, m); M.res[M.ply] = 0; M.ply++; M.mark = null; hint = null; select(-1);
+  sound(m.cap ? 'cap' : 'move'); msNext(650);
+};
+$('msRe').onclick = () => { if (MS) msStart(); };
+$('msNx').onclick = () => {
+  if (!MS || !M) return;
+  const gs = M.mt.games, on = opOn(M.mt); let i = M.gi;
+  do i = (i + 1) % gs.length; while (on && !opOk(gs[i]) && i !== M.gi); // next game in the picked opening
+  mpref.gi = i; msStart();
+};
+$('msOp').addEventListener('change', (e) => {
+  if (!M) return;
+  mpref.op = e.target.value; saveM();
+  if (opOk(M.g) || !opOn(M.mt)) render(); else { mpref.gi = M.gi; msStart(); } // keep the game being played if it fits
+});
+$('msK').addEventListener('change', (e) => { if (!MS || !e.target.value) return; msNote = ''; mpref.cat = e.target.value; mpref.mt = latest(mpref.cat).id; mpref.gi = 0; msStart(); });
+$('msM').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || !MS) return; msNote = ''; mpref.mt = b.dataset.m; mpref.gi = 0; msStart(); });
+$('msG').addEventListener('change', (e) => { mpref.gi = +e.target.value; msStart(); });
+$('msRd').addEventListener('change', (e) => { if (!M || !M.mt.games) return; const on = opOn(M.mt); mpref.gi = Math.max(0, M.mt.games.findIndex((x) => x.n === +e.target.value && (!on || opOk(x)))); msStart(); });
+$('msSide').addEventListener('change', (e) => { mpref.me = e.target.value; msStart(); });
+$('msFrom').addEventListener('change', (e) => { mpref.from = +e.target.value; msStart(); });
+['msN0', 'msN1', 'msN2', 'msN3'].forEach((id, k) => { $(id).onclick = () => { if (!M) return; const v = M.view === null ? M.line.length : M.view; msView([0, v - 1, v + 1, M.line.length][k]); }; });
+$('msMv').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && M && M.state === 'done') msView(+b.dataset.ply); });
+/* ---------- opening trainer ----------
+   The 10 most played openings for White and the 10 for Black in the Masters games (openings.json, from
+   tools/build-openings.js), each practised from the side that picks it. The opening's own line comes first; after it, your move is the one masters chose most often
+   in that position, and the other side answers with a move masters chose, picked as often as they chose it,
+   so each run can follow a different line. The table is keyed by a hash of the position, as the build writes it. */
+const OKEY = 'sixty-four-openings';
+let OP = null, O = null, opRun = 0, opLoad = false, opSig = '', opref = { me: 'w', pick: {}, stats: {} };
+try { const st = JSON.parse(localStorage.getItem(OKEY)); if (st && typeof st === 'object') opref = Object.assign(opref, st, { pick: Object.assign({}, st.pick), stats: Object.assign({}, st.stats) }); } catch (err) { /* fresh start */ }
+const opList = (me) => OP.openings.filter((x) => x.side === me);
+const saveO = () => { try { localStorage.setItem(OKEY, JSON.stringify(opref)); } catch (err) { /* storage unavailable */ } };
+const opHash = (s) => { const str = E.fen(s).split(' ').slice(0, 4).join(' '); let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); };
+const opLine = (o) => (o.line ? o.line.split(' ') : []);
+const opLineText = (o) => opLine(o).map((x, i) => (i % 2 ? x : `${i / 2 + 1}.${x}`)).join(' ');
+const opTot = (here) => here.reduce((a, x) => a + x[1], 0);
+// the moves masters chose in this position, and the one to find (on the opening's own line, the move that keeps to it)
+function opBook() {
+  const o = O.o, line = opLine(o), here = o.pos[opHash(S)] || [];
+  if (O.ply >= OP.maxPly) return { here: [], want: null };
+  return { here, want: O.ply < line.length ? line[O.ply] : here.length ? here[0][0] : null };
+}
+function opEnter() {
+  if (!OP) {
+    if (opLoad) return; opLoad = true; opRender(); $('opT').textContent = 'Loading openings…'; $('opP').textContent = '';
+    fetch('openings.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then((d) => { OP = d; if (MODE === 'open') opStart(); })
+      .catch(() => { opLoad = false; $('opT').textContent = 'Openings could not load'; $('opP').textContent = 'Open the tab again to retry.'; });
+    return;
+  }
+  if (!O) return opStart();
+  // coming back: the line so far is replayed and the trainer carries on
+  S = E.load(E.START); for (const x of O.sans) E.make(S, E.moves(S).find((y) => E.san(S, y) === x));
+  flipped = O.me === 'b'; O.mark = null; select(-1); hint = null; opNext(400);
+}
+function opStart() {
+  const me = opref.me === 'b' ? 'b' : 'w', list = opList(me), o = list.find((x) => x.name === opref.pick[me]) || list[0];
+  opref.me = me; opref.pick[me] = o.name; saveO();
+  O = { o, me, ply: 0, sans: [], last: [], res: [], state: 'reply', hint: 0, missed: false, mark: null, alt: '', saved: false };
+  S = E.load(E.START); flipped = me === 'b'; select(-1); hint = null; opNext(500);
+}
+function opNext(delay) {
+  const id = ++opRun, { here, want } = opBook();
+  if (!want) { O.state = 'done'; opFinish(); return render(); }
+  if (S.turn === O.me) { O.state = 'guess'; O.missed = false; O.hint = 0; O.alt = ''; hint = null; return render(); }
+  O.state = 'reply'; render();
+  setTimeout(() => {
+    if (id !== opRun || MODE !== 'open') return;
+    let san = want;
+    if (O.ply >= opLine(O.o).length) { let r = Math.random() * opTot(here); for (const [x, n] of here) if ((r -= n) < 0) { san = x; break; } }
+    const m = E.moves(S).find((y) => E.san(S, y) === san);
+    if (!m) { O.state = 'done'; opFinish(); return render(); }
+    E.make(S, m); O.sans.push(san); O.last = [m.from, m.to]; O.ply++; O.mark = null;
+    sound(m.cap ? 'cap' : E.inCheck(S) ? 'chk' : 'move'); opNext(450);
+  }, delay);
+}
+function opMove(m) {
+  const { here, want } = opBook(), san = E.san(S, m); sel = -1; targets = []; hint = null;
+  if (san === want) {
+    E.make(S, m); O.res[O.ply] = O.missed ? 0 : 1; O.sans.push(san); O.last = [m.from, m.to]; O.ply++; O.mark = { sq: m.to, cls: 'good' };
+    sound(m.cap ? 'cap' : E.inCheck(S) ? 'chk' : 'move'); return opNext(550);
+  }
+  const id = ++opRun, also = here.find((x) => x[0] === san);
+  O.missed = true; O.hint = 0;
+  O.alt = !also ? `${san} was not played here in these games.`
+    : O.ply < opLine(O.o).length ? `${san} is played here too (${also[1]} games), but it leaves the ${O.o.name}.`
+    : `${san} is a master move here (${also[1]} of ${opTot(here)} games), but another move was played more often.`;
+  E.make(S, m); O.mark = { sq: m.to, cls: 'bad' }; O.state = 'wrong'; sound('move'); render();
+  setTimeout(() => { if (id !== opRun || MODE !== 'open') return; E.unmake(S, m); O.mark = null; O.state = 'guess'; render(); }, 850);
+}
+const opScore = () => { let r = 0, t = 0; O.res.forEach((x) => { if (x !== undefined) { t++; r += x; } }); return { r, t }; };
+function opFinish() {
+  if (O.saved) return; O.saved = true;
+  const { r, t } = opScore(); if (!t) return;
+  const k = `${O.o.name}|${O.me}`, st = opref.stats[k] || { runs: 0, best: 0 }, pct = Math.round(100 * r / t);
+  opref.stats[k] = { runs: st.runs + 1, best: Math.max(st.best, pct), last: pct }; saveO();
+}
+function opRender() {
+  if (!O) { drawBoard(E.load(E.START), [], false, null); $('arrows').innerHTML = ''; return; }
+  drawBoard(S, O.last, true, O.mark); $('arrows').innerHTML = '';
+  opPanel();
+}
+function opPanel() {
+  const o = O.o, st = O.state, my = sideName(O.me), done = st === 'done', { here } = done ? { here: [] } : opBook(), onLine = O.ply < opLine(o).length;
+  const hintText = O.hint ? (O.hint === 1 ? `Hint: move the piece on ${E.sqName(hint[0])}.` : `Hint: ${E.sqName(hint[0])} to ${E.sqName(hint[1])}.`) : '';
+  let t = '', d = '';
+  if (st === 'reply') { t = O.ply ? `${sideName(S.turn)} replies` : 'Get ready'; d = onLine ? `The ${o.name} starts ${opLineText(o)}.` : 'The reply is a move masters chose here, picked as often as they chose it.'; }
+  if (st === 'guess') {
+    t = `Your move as ${my}`;
+    d = O.alt ? `${O.alt} ${hintText || 'Try again, or press Show move.'}` : hintText
+      || (onLine ? `Move ${mvNo(O.ply)} Play the next move of the ${o.name} (${opLineText(o)}).` : `Move ${mvNo(O.ply)} Play the move masters chose most often here. ${opTot(here)} games reached this position.`);
+  }
+  if (st === 'wrong') { t = 'Not that move'; d = O.alt; }
+  if (done) {
+    const { r, t: n } = opScore(); t = 'Line complete';
+    d = `${r} of ${n} moves found first try${n ? ` (${Math.round(100 * r / n)}%)` : ''}. ${O.ply >= OP.maxPly ? `The trainer stops at move ${OP.maxPly / 2}.` : 'The games split up after this.'} Practise again for another line.`;
+  }
+  $('opT').textContent = t; $('opP').textContent = d;
+  for (const r of $('opSide').querySelectorAll('input')) r.checked = r.value === O.me;
+  // the list is redrawn only when it changes, so it keeps its scroll position and focus
+  const sig = `${O.o.name}|${O.me}|${JSON.stringify(opref.stats)}`;
+  if (sig !== opSig) {
+    opSig = sig;
+    $('opL').innerHTML = opList(O.me).map((x, i) => {
+      const s = opref.stats[`${x.name}|${O.me}`];
+      return `<button type="button" data-i="${i}" aria-pressed="${x === o}"><span class="rk">${x.rank}</span><span class="nm">${esc(x.name)}<small>${esc(x.eco)} · ${x.games} games (${Math.round(100 * x.games / OP.total)}%)</small></span><span class="pr">${s ? `${s.runs} ${s.runs === 1 ? 'run' : 'runs'}<br>best ${s.best}%` : ''}</span></button>`;
+    }).join('') + `<p>Ranked by games in the ${OP.total.toLocaleString('en-US')} World Championship, Candidates and World Cup games of ${OP.from}–${OP.to}. ${O.me === 'w' ? 'These are the openings White picks, such as 3.Bb5 for the Ruy Lopez.' : 'These are the defences Black picks, such as 1...c5 for the Sicilian.'}</p>`;
+    const on = $('opL').querySelector('[aria-pressed=true]'), L = $('opL');
+    if (on && (on.offsetTop < L.scrollTop || on.offsetTop + on.offsetHeight > L.scrollTop + L.clientHeight)) L.scrollTop = on.offsetTop - 6; // keep the picked opening in view
+  }
+  $('opC').innerHTML = `<b>#${o.rank} for ${my}: ${esc(o.name)}</b> · ${esc(o.eco)} · ${esc(opLineText(o))}${o.variations.length ? `<br>Most played lines: ${o.variations.map(([v, c]) => `${esc(v)} (${c})`).join(', ')}.` : ''}`;
+  const { r, t: n } = opScore(), best = opref.stats[`${o.name}|${O.me}`];
+  $('opR').textContent = `${r}/${n}`; $('opPct').textContent = n ? Math.round(100 * r / n) + '%' : '–'; $('opB').textContent = best ? best.best + '%' : '–';
+  let h = '<ol>';
+  for (let i = 0; i < O.sans.length; i += 2) {
+    const b = (j) => (j < O.sans.length ? `<button tabindex="-1" class="${O.res[j] === 1 ? 'ok' : O.res[j] === 0 ? 'no' : ''}">${esc(O.sans[j])}</button>` : '<span></span>');
+    h += `<li><span class="n">${i / 2 + 1}.</span>${b(i)}${b(i + 1)}</li>`;
+  }
+  $('opMv').innerHTML = O.sans.length ? h + '</ol>' : `<div class="empty">You play ${my}. Your moves turn green when you find them first try, red when you needed another try or a hint.</div>`;
+  $('opMv').scrollTop = $('opMv').scrollHeight;
+  $('opHint').disabled = $('opShow').disabled = st !== 'guess';
+}
+$('opHint').onclick = () => {
+  if (!O || O.state !== 'guess') return;
+  const m = E.moves(S).find((y) => E.san(S, y) === opBook().want); if (!m) return;
+  O.missed = true; O.hint = Math.min(2, O.hint + 1); hint = O.hint === 1 ? [m.from] : [m.from, m.to]; render();
+};
+$('opShow').onclick = () => {
+  if (!O || O.state !== 'guess') return;
+  const m = E.moves(S).find((y) => E.san(S, y) === opBook().want); if (!m) return;
+  const san = E.san(S, m); E.make(S, m); O.res[O.ply] = 0; O.sans.push(san); O.last = [m.from, m.to]; O.ply++; O.mark = null; hint = null; select(-1);
+  sound(m.cap ? 'cap' : 'move'); opNext(650);
+};
+$('opRe').onclick = () => { if (OP) opStart(); };
+$('opNx').onclick = () => { if (!OP || !O) return; const list = opList(O.me); opref.pick[O.me] = list[(list.indexOf(O.o) + 1) % list.length].name; opStart(); };
+$('opL').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || !OP || !O) return; opref.pick[O.me] = opList(O.me)[+b.dataset.i].name; opStart(); });
+$('opSide').addEventListener('change', (e) => { if (!OP || !e.target.value) return; opref.me = e.target.value; opSig = ''; opStart(); });
+/* ---------- endgame trainer ----------
+   endgames.json (from tools/build-endgames.js) gives how often each kind of endgame came up in the Masters
+   games and classic drills for each kind, checked with Stockfish. You play the drill against Stockfish (the
+   built-in engine stands in if it cannot start). A win drill fails when Stockfish finds the win is gone or the
+   moves run out; a draw drill fails when Stockfish finds a win against you. */
+const EKEY = 'sixty-four-endgames';
+const EG_GOAL = { mate: 'Checkmate the king', promote: 'Make a queen', catch: 'Win the last pawn', draw: 'Hold the draw' };
+const EG_ICON = { Rook: '♜', Bishop: '♝', Pawn: '♟', Queen: '♛', Knight: '♞', Basic: '♚' };
+let EG = null, N = null, egRun = 0, egLoad = false, egSig = '', egref = { pick: '', stats: {} };
+try { const st = JSON.parse(localStorage.getItem(EKEY)); if (st && typeof st === 'object') egref = Object.assign(egref, st, { stats: Object.assign({}, st.stats) }); } catch (err) { /* fresh start */ }
+const saveEg = () => { try { localStorage.setItem(EKEY, JSON.stringify(egref)); } catch (err) { /* storage unavailable */ } };
+const egOrder = () => EG.kinds.flatMap((k) => EG.drills.filter((d) => d.kind === k.kind));
+function egEnter() {
+  if (!EG) {
+    if (egLoad) return; egLoad = true; egRender(); $('egT').textContent = 'Loading endgames…'; $('egP').textContent = '';
+    fetch('endgames.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then((d) => { EG = d; if (MODE === 'end') egStart(); })
+      .catch(() => { egLoad = false; $('egT').textContent = 'Endgames could not load'; $('egP').textContent = 'Open the tab again to retry.'; });
+    return;
+  }
+  if (!N) return egStart();
+  // coming back: the drill carries on where it was
+  S = E.load(N.fens[N.fens.length - 1]); flipped = N.me === 'b'; N.mark = null; select(-1); hint = null;
+  if (N.state === 'reply') egReply(400); else render();
+}
+function egStart() {
+  const list = egOrder(), d = list.find((x) => x.id === egref.pick) || list[0];
+  egref.pick = d.id; saveEg(); egRun++;
+  S = E.load(d.fen);
+  N = { d, me: d.side, fens: [E.fen(S)], keys: [E.key(S)], sans: [], lasts: [], by: [], used: 0, state: 'move', note: '', helped: false, promoSq: -1, mark: null };
+  flipped = d.side === 'b'; select(-1); hint = null;
+  if (S.turn !== N.me) egReply(700); else render();
+}
+// Stockfish's move and score (for the side to move); the built-in engine stands in, with no score
+async function egEngine(fen) {
+  const r = (await sfLoad()) ? await sfEval(fen) : null;
+  if (r) return r;
+  const x = await ask(fen, { depth: 12, ms: 900 });
+  return x ? { best: E.sqName(x.from) + E.sqName(x.to) + (x.promo || ''), score: null } : null;
+}
+function egPush(m, by) {
+  const san = E.san(S, m); E.make(S, m);
+  N.sans.push(san); N.lasts.push([m.from, m.to]); N.by.push(by); N.fens.push(E.fen(S)); N.keys.push(E.key(S));
+  if (by === 'me') N.used++;
+  sound(m.cap ? 'cap' : E.inCheck(S) ? 'chk' : 'move');
+  return E.status(S, N.keys);
+}
+function egEnd(won, note) {
+  N.state = won ? 'won' : 'lost'; N.note = note; hint = null;
+  const s = egref.stats[N.d.id] || { tries: 0, solved: 0 };
+  s.tries++; if (won) { s.solved++; if (!N.helped) s.clean = true; }
+  egref.stats[N.d.id] = s; saveEg(); render();
+}
+// the game itself ended: checkmate, stalemate or a draw rule
+function egOver(st) {
+  if (st.reason === 'checkmate') return S.turn !== N.me ? egEnd(true, 'Checkmate. Well played.') : egEnd(false, 'Checkmate: Stockfish got there first. Take back and look for another defence.');
+  return N.d.goal === 'draw' ? egEnd(true, `Draw by ${st.reason}. You held it.`) : egEnd(false, `Draw by ${st.reason}, so the win is gone. Take back and try another way.`);
+}
+function egMove(m) {
+  sel = -1; targets = []; hint = null; N.note = ''; N.mark = null;
+  const st = egPush(m, 'me');
+  if (N.d.goal === 'promote' && m.promo) N.promoSq = m.to;
+  if (st.over) return egOver(st);
+  egReply(450);
+}
+function egReply(delay) {
+  const id = ++egRun, t0 = Date.now(); N.state = 'reply'; render();
+  egEngine(E.fen(S)).then((r) => setTimeout(() => {
+    if (id !== egRun || MODE !== 'end') return;
+    const m = r && findUci(S, r.best), d = N.d, opp = sideName(N.me === 'w' ? 'b' : 'w');
+    if (!m) { N.state = 'move'; N.note = 'The engine did not answer. Press Restart to try again.'; return render(); }
+    const sc = r.score, st = egPush(m, 'opp');
+    if (st.over) return egOver(st);
+    // promoted: solved if Stockfish rates the position won for you (a trade of the new queen can still win), or, with no score, if the queen survived
+    if (d.goal === 'promote' && N.promoSq >= 0) {
+      const p = S.b[N.promoSq];
+      if (sc !== null ? sc <= -400 : p && E.colorOf(p) === N.me) return egEnd(true, `You made a queen${sc !== null ? ` and Stockfish rates the rest a win (${fmtEv(-sc)} for you)` : ' and kept it'}.`);
+      N.promoSq = -1;
+    }
+    if (d.goal === 'catch' && !S.b.some((p) => p && E.colorOf(p) !== N.me && p.toLowerCase() === 'p') && S.b.some((p) => p && E.colorOf(p) === N.me && p.toLowerCase() !== 'k')) return egEnd(true, 'You won the last pawn and kept your piece.');
+    if (sc !== null && d.goal === 'draw' && sc >= 400) return egEnd(false, `Stockfish now finds a win for ${opp} (${fmtEv(sc)} for ${opp}). Take back and look for the defence.`);
+    if (sc !== null && d.goal !== 'draw' && sc > -50) return egEnd(false, `Stockfish now holds this for ${opp} (${fmtEv(-sc)} for you), so the win is gone. Take back and try another way.`);
+    if (N.used >= d.limit) return d.goal === 'draw' ? egEnd(true, `You held for ${d.limit} moves and Stockfish still finds no win.`) : egEnd(false, `Out of moves: ${d.limit} were allowed. Restart and look for a quicker plan.`);
+    N.state = 'move'; render();
+  }, Math.max(0, delay - (Date.now() - t0))));
+}
+function egBack() {
+  if (!N || !N.used || (N.state !== 'move' && N.state !== 'lost')) return;
+  egRun++;
+  const pop = () => { N.fens.pop(); N.keys.pop(); N.sans.pop(); N.lasts.pop(); return N.by.pop(); };
+  while (N.by[N.by.length - 1] === 'opp') pop();
+  if (pop() === 'me') N.used--;
+  S = E.load(N.fens[N.fens.length - 1]);
+  N.state = 'move'; N.helped = true; N.promoSq = -1; N.mark = null; N.note = 'Took back your last move.'; select(-1); hint = null; render();
+}
+function egHint() {
+  if (!N || N.state !== 'move') return;
+  const id = ++egRun; N.note = 'Asking Stockfish…'; render();
+  egEngine(E.fen(S)).then((r) => {
+    if (id !== egRun || MODE !== 'end' || N.state !== 'move') return;
+    const m = r && findUci(S, r.best);
+    if (!m) { N.note = ''; return render(); }
+    N.helped = true; hint = [m.from, m.to];
+    N.note = `Hint: ${E.san(S, m)}${r.score !== null ? ` (${fmtEv(r.score)} for you)` : ''}.`; render();
+  });
+}
+function egRender() {
+  if (!N) { drawBoard(E.load(E.START), [], false, null); $('arrows').innerHTML = ''; return; }
+  drawBoard(S, N.lasts[N.lasts.length - 1] || [], true, N.mark); $('arrows').innerHTML = '';
+  egPanel();
+}
+function egPanel() {
+  const d = N.d, st = N.state, my = sideName(N.me), left = d.limit - N.used;
+  let t, p;
+  if (st === 'won' || st === 'lost') { t = st === 'won' ? 'Solved' : 'Not this time'; p = N.note; }
+  else {
+    t = st === 'reply' ? 'Stockfish is thinking…' : `${EG_GOAL[d.goal]} as ${my}`;
+    p = N.note || (d.goal === 'draw' ? `Hold for ${left} more ${left === 1 ? 'move' : 'moves'}.` : `${left} ${left === 1 ? 'move' : 'moves'} left.`);
+  }
+  $('egT').textContent = t; $('egP').textContent = p;
+  // the list is redrawn only when it changes, so it keeps its scroll position and focus
+  const sig = `${d.id}|${JSON.stringify(egref.stats)}`;
+  if (sig !== egSig) {
+    egSig = sig;
+    $('egL').innerHTML = EG.kinds.map((k) => `<div class="kh">${esc(k.kind)}<small>${k.share !== null ? `${k.share}% of endgames` : 'the basics'}</small></div>`
+      + EG.drills.filter((x) => x.kind === k.kind).map((x) => {
+        const s = egref.stats[x.id];
+        return `<button type="button" data-id="${esc(x.id)}" aria-pressed="${x === d}"><span class="rk" aria-hidden="true">${EG_ICON[x.kind.split(' ')[0]] || '♚'}&#xFE0E;</span><span class="nm">${esc(x.title)}<small>${EG_GOAL[x.goal]} as ${sideName(x.side)}</small></span><span class="pr">${s ? (s.solved ? '✓ solved' : `${s.tries} ${s.tries === 1 ? 'try' : 'tries'}`) : ''}</span></button>`;
+      }).join('')).join('')
+      + `<p>Ordered by how often each kind came up: ${EG.reached.toLocaleString('en-US')} of the ${EG.games.toLocaleString('en-US')} World Championship, Candidates and World Cup games of ${EG.from}–${EG.to} reached an endgame, and a game counts for every kind it passed through.</p>`;
+    const on = $('egL').querySelector('[aria-pressed=true]'), L = $('egL');
+    if (on && (on.offsetTop < L.scrollTop || on.offsetTop + on.offsetHeight > L.scrollTop + L.clientHeight)) L.scrollTop = on.offsetTop - 30; // keep the picked drill in view
+  }
+  $('egC').innerHTML = `<b>${esc(d.title)}</b> · ${esc(d.kind)}<br>${esc(d.tip)}`;
+  const s = egref.stats[d.id], solved = EG.drills.filter((x) => egref.stats[x.id] && egref.stats[x.id].solved).length;
+  $('egU').textContent = `${N.used}/${d.limit}`; $('egS').textContent = `${solved}/${EG.drills.length}`; $('egN').textContent = s ? s.tries : 0;
+  const seq = (E.load(d.fen).turn === 'b' ? [null] : []).concat(N.sans);
+  let h = '<ol>';
+  for (let i = 0; i < seq.length; i += 2) {
+    const c = (j) => (j >= seq.length ? '<span></span>' : seq[j] === null ? '<span>…</span>' : `<button tabindex="-1">${esc(seq[j])}</button>`);
+    h += `<li><span class="n">${i / 2 + 1}.</span>${c(i)}${c(i + 1)}</li>`;
+  }
+  $('egMv').innerHTML = N.sans.length ? h + '</ol>' : `<div class="empty">You play ${my} against Stockfish. ${d.goal === 'draw' ? `Last ${d.limit} moves without losing, or reach a draw.` : `You have ${d.limit} moves.`}</div>`;
+  $('egMv').scrollTop = $('egMv').scrollHeight;
+  $('egHint').disabled = st !== 'move';
+  $('egBack').disabled = !N.used || (st !== 'move' && st !== 'lost');
+}
+$('egHint').onclick = egHint;
+$('egBack').onclick = egBack;
+$('egRe').onclick = () => { if (EG) egStart(); };
+$('egNx').onclick = () => { if (!EG || !N) return; const list = egOrder(); egref.pick = list[(list.indexOf(N.d) + 1) % list.length].id; egStart(); };
+$('egL').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || !EG) return; egref.pick = b.dataset.id; egStart(); });
+/* ---------- tactics: a lesson and practice puzzles for each tactic ----------
+   tactics.json (from tools/build-tactics.js) lists the lessons, their rating levels and how many puzzles each has;
+   tx/<id>.json holds one lesson's puzzles from the Lichess puzzle database (CC0), easiest first, loaded when opened.
+   Each puzzle there is [id, rating, fen, "setup move then solution", mate 0/1, [indexes of other lessons it shows]]. */
+const XKEY = 'sixty-four-tactics';
+let TX = null, X = null, txRun = 0, txLoad = false, txSig = '', txref = { pick: '', at: {}, done: {}, lv: -1 };
+const TXP = {}, txCount = {};
+try { const st = JSON.parse(localStorage.getItem(XKEY)); if (st && typeof st === 'object') txref = Object.assign(txref, st, { at: Object.assign({}, st.at), done: Object.assign({}, st.done) }); } catch (err) { /* fresh start */ }
+const saveTx = () => { try { localStorage.setItem(XKEY, JSON.stringify(txref)); } catch (err) { /* storage unavailable */ } };
+const txKey = (t, p) => `${t.id}|${p.id}`;
+const txIsDone = (t, p) => txref.done[txKey(t, p)] === 1;
+const nfmt = (n) => n.toLocaleString('en-US');
+Object.keys(txref.done).forEach((k) => { if (txref.done[k] === 1) { const id = k.split('|')[0]; txCount[id] = (txCount[id] || 0) + 1; } });
+// the puzzles of the chosen level (all of them when no level is chosen), as indexes into the lesson's list
+function txLevelRange(t) {
+  const ps = TXP[t.id], L = TX.levels[txref.lv];
+  if (!L) return [0, ps.length - 1];
+  let a = ps.findIndex((p) => p.rating >= L.min), b = a;
+  if (a < 0) return null;
+  while (b + 1 < ps.length && ps[b + 1].rating <= L.max) b++;
+  return ps[a].rating > L.max ? null : [a, b];
+}
+// first unsolved puzzle after `from` within the chosen level, wrapping round; when all are solved, simply the next one
+function txNextIdx(t, from) {
+  const ps = TXP[t.id], r = txLevelRange(t) || [0, ps.length - 1], n = r[1] - r[0] + 1;
+  const start = from < r[0] || from > r[1] ? r[0] - 1 : from;
+  for (let k = 1; k <= n; k++) { const j = r[0] + ((start - r[0] + k) % n + n) % n; if (!txIsDone(t, ps[j])) return j; }
+  return start + 1 > r[1] ? r[0] : start + 1;
+}
+function txEnter() {
+  if (!TX) {
+    if (txLoad) return; txLoad = true; txRender(); $('txT').textContent = 'Loading tactics…'; $('txP').textContent = '';
+    fetch('tactics.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then((d) => { TX = d; if (MODE === 'tactic') txOpen(); })
+      .catch(() => { txLoad = false; $('txT').textContent = 'Tactics could not load'; $('txP').textContent = 'Open the tab again to retry.'; });
+    return;
+  }
+  if (!X) return txOpen();
+  txStart(X.t, X.i); // coming back: the puzzle starts again from its first position
+}
+// opens a lesson, loading its puzzles first when needed; i: the puzzle (default: the next unsolved one)
+function txOpen(t, i) {
+  t = t || TX.tactics.find((x) => x.id === txref.pick) || TX.tactics[0];
+  if (TXP[t.id]) return txStart(t, i);
+  const id = ++txRun; txref.pick = t.id; saveTx();
+  $('txT').textContent = `Loading ${t.name}…`; $('txP').textContent = `${nfmt(t.count)} puzzles.`;
+  fetch(`tx/${encodeURIComponent(t.id)}.json`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then((d) => {
+      TXP[t.id] = d.puzzles.map(([pid, rating, fen, mv, mate, also]) => { const m = mv.split(' '); return { id: pid, rating, fen, setup: m[0], line: m.slice(1), mate: !!mate, also: also.map((k) => TX.tactics[k].name) }; });
+      if (id === txRun && MODE === 'tactic') txStart(t, i);
+    })
+    .catch(() => { if (id !== txRun) return; $('txT').textContent = `${t.name} could not load`; $('txP').textContent = 'Pick the lesson again to retry.'; });
+}
+function txStart(t, i) {
+  const ps = TXP[t.id];
+  if (i === undefined) { const at = txref.at[t.id], r = txLevelRange(t); i = at !== undefined && r && at >= r[0] && at <= r[1] && !txIsDone(t, ps[at]) ? at : txNextIdx(t, at === undefined ? -1 : at); }
+  i = Math.max(0, Math.min(ps.length - 1, i));
+  txref.pick = t.id; txref.at[t.id] = i; saveTx();
+  const p = ps[i], id = ++txRun, s = E.load(p.fen), setup = findUci(s, p.setup);
+  X = { t, i, p, me: s.turn === 'w' ? 'b' : 'w', step: 0, state: 'intro', failed: false, hint: 0, last: [], mark: null, sans: [] };
+  S = s; flipped = X.me === 'b'; select(-1); hint = null; render();
+  setTimeout(() => { if (id !== txRun || MODE !== 'tactic') return; E.make(S, setup); X.last = [setup.from, setup.to]; X.state = 'solving'; sound(setup.cap ? 'cap' : 'move'); render(); }, 700);
+}
+function txMark(win) {
+  const k = txKey(X.t, X.p);
+  if (txref.done[k] === 1) return;
+  txref.done[k] = win ? 1 : 0; if (win) txCount[X.t.id] = (txCount[X.t.id] || 0) + 1; saveTx();
+}
+function txMiss() { if (!X.failed) { X.failed = true; txMark(false); } }
+function txMove(m) {
+  const id = ++txRun, prevLast = X.last, u = uciOf(m), final = X.step === X.p.line.length - 1, san = E.san(S, m);
+  sel = -1; targets = []; hint = null; X.hint = 0;
+  E.make(S, m); X.last = [m.from, m.to];
+  const mate = E.inCheck(S) && !E.moves(S).length;
+  sound(m.cap ? 'cap' : E.inCheck(S) ? 'chk' : 'move');
+  if (u === X.p.line[X.step] || (final && mate)) {
+    X.sans.push(san); X.step++; X.mark = { sq: m.to, cls: 'good' };
+    if (X.step >= X.p.line.length) { X.state = 'done'; if (!X.failed) txMark(true); return render(); }
+    X.state = 'reply'; render();
+    setTimeout(() => {
+      if (id !== txRun || MODE !== 'tactic') return;
+      const r = findUci(S, X.p.line[X.step]); X.sans.push(E.san(S, r)); E.make(S, r); X.last = [r.from, r.to]; X.step++; X.mark = null; X.state = 'solving'; sound(r.cap ? 'cap' : 'move'); render();
+    }, 550);
+  } else {
+    txMiss(); X.state = 'wrong'; X.mark = { sq: m.to, cls: 'bad' }; render();
+    setTimeout(() => { if (id !== txRun || MODE !== 'tactic') return; E.unmake(S, m); X.last = prevLast; X.mark = null; X.state = 'solving'; render(); }, 850);
+  }
+}
+function txShow() {
+  if (!X || X.state === 'done' || X.state === 'intro' || X.state === 'showing') return;
+  txMiss(); const id = ++txRun; X.state = 'showing'; X.mark = null; hint = null; select(-1); render();
+  const stepOn = () => {
+    if (id !== txRun || MODE !== 'tactic') return;
+    if (X.step >= X.p.line.length) { X.state = 'done'; return render(); }
+    const m = findUci(S, X.p.line[X.step]); X.sans.push(E.san(S, m)); E.make(S, m); X.last = [m.from, m.to]; X.step++; sound(m.cap ? 'cap' : 'move'); render(); setTimeout(stepOn, 750);
+  };
+  setTimeout(stepOn, 300);
+}
+// the solution so far in move-number notation, starting from the position after the setup move
+function txLine() {
+  const s = E.load(X.p.fen); E.make(s, findUci(s, X.p.setup));
+  let n = s.full, w = s.turn === 'w', out = '';
+  X.sans.forEach((x, j) => { out += (w ? `${n}.` : j === 0 ? `${n}...` : '') + x + ' '; if (!w) n++; w = !w; });
+  return out.trim();
+}
+function txRender() {
+  if (!X) { drawBoard(E.load(E.START), [], false, null); $('arrows').innerHTML = ''; return; }
+  drawBoard(S, X.last, true, X.mark); $('arrows').innerHTML = '';
+  txPanel();
+}
+function txPanel() {
+  const t = X.t, p = X.p, st = X.state, who = sideName(X.me);
+  let h = 'Get ready', d = 'Your opponent is about to move.';
+  if (st === 'solving') { h = X.step ? 'Correct, keep going' : `${t.name}: find the move for ${who}`; d = X.step ? 'Find the next move.' : p.mate ? `${who} can force checkmate.` : t.id === 'draw' ? `${who} is worse but can save the game.` : t.id === 'defence' ? `${who} must defend precisely.` : `${who} wins with this tactic.`; }
+  if (st === 'solving' && X.hint) d = X.hint === 1 ? `Hint: move the piece on ${E.sqName(hint[0])}.` : `Hint: ${E.sqName(hint[0])} to ${E.sqName(hint[1])}.`;
+  if (st === 'reply') { h = 'Correct'; d = 'Your opponent replies…'; }
+  if (st === 'wrong') { h = 'Not the move'; d = 'Try again. A second try counts as a miss, but you can come back to it.'; }
+  if (st === 'showing') { h = 'Solution'; d = 'Watch the winning line.'; }
+  if (st === 'done') { h = X.failed ? 'Puzzle complete' : 'Solved'; d = `Solution: ${txLine()}.${X.failed ? ' Retry it, or go on to the next one.' : ''}`; }
+  $('txT').textContent = h; $('txP').textContent = d;
+  // the lesson list is redrawn only when it changes, so it keeps its scroll position and focus
+  const sig = `${t.id}|${JSON.stringify(txCount)}`;
+  if (sig !== txSig) {
+    txSig = sig;
+    $('txL').innerHTML = TX.tactics.map((x, i) => {
+      const n = txCount[x.id] || 0;
+      return `<button type="button" data-id="${esc(x.id)}" aria-pressed="${x === t}"><span class="rk">${i + 1}</span><span class="nm">${esc(x.name)}<small>${nfmt(x.count)} puzzles, rated ${x.min}–${x.max}</small></span><span class="pr">${n ? `${nfmt(n)} solved${n >= x.count ? ' ✓' : ''}` : ''}</span></button>`;
+    }).join('') + `<p>Lessons follow the list of tactics at <a href="https://chessfox.com/chess-tactics-list/" target="_blank" rel="noopener">chessfox.com</a>. Puzzles come from the <a href="${esc(TX.sourceUrl)}" target="_blank" rel="noopener">Lichess puzzle database</a> (public domain), easiest first. Pick a level to start at your strength.</p>`;
+    const on = $('txL').querySelector('[aria-pressed=true]'), L = $('txL');
+    if (on && (on.offsetTop < L.scrollTop || on.offsetTop + on.offsetHeight > L.scrollTop + L.clientHeight)) L.scrollTop = on.offsetTop - 6; // keep the picked lesson in view
+  }
+  $('txC').innerHTML = `<b>${esc(t.name)}</b> ${esc(t.what)}<br><b>Look for:</b> ${esc(t.look)}${st === 'done' && p.also && p.also.length ? `<br><b>Also in this puzzle:</b> ${p.also.map(esc).join(', ')}.` : ''}`;
+  $('txN').textContent = nfmt(X.i + 1); $('txNl').textContent = `Puzzle, of ${nfmt(t.count)}`; $('txR').textContent = p.rating; $('txS').textContent = nfmt(txCount[t.id] || 0);
+  // level picker: how many puzzles each level of this lesson has, and how many of them are solved
+  const ps = TXP[t.id], vsig = `${t.id}|${txref.lv}|${txCount[t.id] || 0}`;
+  if ($('txV').dataset.sig !== vsig) {
+    $('txV').dataset.sig = vsig;
+    const solvedIn = (min, max) => ps.filter((q) => q.rating >= min && q.rating <= max && txIsDone(t, q)).length;
+    $('txV').innerHTML = `<option value="-1">All levels, easiest first (${nfmt(t.count)})</option>` + TX.levels.map((L, k) => {
+      const n = t.levels[k], done = n ? solvedIn(L.min, L.max) : 0, rng = L.max >= 9999 ? `${L.min}+` : L.min === 0 ? `under ${L.max + 1}` : `${L.min}–${L.max}`;
+      return `<option value="${k}"${n ? '' : ' disabled'}>${esc(L.name)}, ${rng} (${nfmt(n)}${done ? `, ${nfmt(done)} solved` : ''})</option>`;
+    }).join('');
+    $('txV').value = String(txref.lv);
+  }
+  $('txI').innerHTML = `Lichess puzzle <a href="https://lichess.org/training/${encodeURIComponent(p.id)}" target="_blank" rel="noopener">${esc(p.id)}</a>`;
+  $('txHint').disabled = st !== 'solving'; $('txSol').disabled = st === 'done' || st === 'intro' || st === 'showing';
+  $('txRe').disabled = st === 'intro';
+}
+$('txHint').onclick = () => {
+  if (!X || X.state !== 'solving') return;
+  const m = findUci(S, X.p.line[X.step]); txMiss(); X.hint = Math.min(2, X.hint + 1);
+  hint = X.hint === 1 ? [m.from] : [m.from, m.to]; render();
+};
+$('txSol').onclick = txShow;
+$('txRe').onclick = () => { if (X) txStart(X.t, X.i); };
+$('txNx').onclick = () => {
+  if (!TX || !X) return;
+  txStart(X.t, txNextIdx(X.t, X.i));
+};
+$('txL').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || !TX) return; txOpen(TX.tactics.find((x) => x.id === b.dataset.id)); });
+$('txV').onchange = () => {
+  if (!TX || !X) return;
+  txref.lv = +$('txV').value; saveTx();
+  txStart(X.t, txNextIdx(X.t, (txLevelRange(X.t) || [0])[0] - 1));
+};
+const route = () => setMode(location.hash === '#puzzles' ? 'puzzle' : location.hash === '#masters' ? 'master' : location.hash === '#openings' ? 'open' : location.hash === '#endgames' ? 'end' : location.hash === '#tactics' ? 'tactic' : 'play');
+addEventListener('hashchange', route);
+
+/* ---------- sound, size, saving ---------- */
+function initAudio() { if (audio) return; try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (err) { audio = false; } }
+function sound(kind) {
+  if (!audio) return;
+  try {
+    const t = audio.currentTime, notes = kind === 'cap' ? [300, 180] : kind === 'chk' ? [520, 390] : [240];
+    notes.forEach((f, i) => { const o = audio.createOscillator(), g = audio.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(.18, t + i * .06); g.gain.exponentialRampToValueAtTime(.001, t + i * .06 + .09); o.connect(g).connect(audio.destination); o.start(t + i * .06); o.stop(t + i * .06 + .1); });
+  } catch (err) { /* sound is optional */ }
+}
+function size() {
+  const app = document.querySelector('.app'), narrow = innerWidth <= 860;
+  const padX = parseFloat(getComputedStyle(app).paddingLeft) * 2;
+  const w = (narrow ? app.clientWidth - padX : app.clientWidth - padX - 300) - 22;
+  const sz = Math.max(256, Math.floor(Math.min(w - 12, innerHeight - 214, 760) / 8) * 8);
+  document.documentElement.style.setProperty('--sz', sz + 'px');
+}
+const ro = new ResizeObserver(size); ro.observe(document.body);
+function save() { try { localStorage.setItem('sixty-four', JSON.stringify({ G, flipped })); } catch (err) { /* storage unavailable */ } }
+function restore(d) {
+  if (!d || !d.G || !Array.isArray(d.G.fens) || !d.G.fens.length) return false;
+  try { E.load(d.G.fens[d.G.fens.length - 1]); } catch (err) { return false; }
+  G = d.G; flipped = !!d.flipped; G.turnStart = null; G.live = false; G.view = null; if (G.an) G.an.running = G.an.loading = false; sync(); render(); maybeBot(); return true;
+}
+function start(data) {
+  size();
+  let stored = null; try { stored = JSON.parse(localStorage.getItem('sixty-four')); } catch (err) { stored = null; }
+  if (restore(data) || restore(stored)) return route();
+  // Opening view: an example game a few moves in (Italian opening), your move as White.
+  newGame({ mode: 'bot', level: 1, side: 'w', tc: '10+0' });
+  for (const [f, t] of [['e2', 'e4'], ['e7', 'e5'], ['g1', 'f3'], ['b8', 'c6'], ['f1', 'c4'], ['f8', 'c5']]) {
+    const m = E.moves(S).find((x) => E.sqName(x.from) === f && E.sqName(x.to) === t); applyMove(m, false);
+  }
+  botId++; // drop bot replies requested while the example moves were being played
+  $('stP').textContent = 'Example game, your move. The clock starts when you move.';
+  route();
+}
+window.claude?.hot?.snapshot?.(() => ({ G, flipped }));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>

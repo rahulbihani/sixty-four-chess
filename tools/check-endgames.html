@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Check endgame drills</title></head>
+<body><pre id="out">Running…</pre>
+<script>
+// Scores each drill in ../endgames.json with Stockfish (the same build the page uses), from the side you play.
+// A win drill should score clearly winning; a draw drill should score close to level.
+const SF_URL = 'https://unpkg.com/stockfish@19.0.1/bin/stockfish-19-asm.js';
+const out = document.getElementById('out'), rows = [];
+const w = new Worker(URL.createObjectURL(new Blob([`importScripts('${SF_URL}');`], { type: 'text/javascript' })));
+let on = null; w.onmessage = (e) => on && on(String(e.data));
+const send = (c) => w.postMessage(c);
+const wait = (pred) => new Promise((res) => { on = (l) => { if (pred(l)) { on = null; res(l); } }; });
+(async () => {
+  send('uci'); await wait((l) => l === 'uciok'); send('isready'); await wait((l) => l === 'readyok');
+  // ?try=fen|side;fen|side scores those positions instead of the drills
+  const tryList = new URLSearchParams(location.search).get('try');
+  const d = tryList ? { drills: tryList.split(';').map((x, i) => { const [fen, side] = x.split('|'); return { id: 'try' + i, goal: '?', side, fen }; }) } : await fetch('../endgames.json').then((r) => r.json());
+  for (const x of d.drills) {
+    let score = null;
+    send('ucinewgame'); send('position fen ' + x.fen); send('go depth 24 movetime 4000');
+    await new Promise((res) => { on = (l) => { const m = / score (cp|mate) (-?\d+)/.exec(l); if (m && !/bound/.test(l)) score = [m[1], +m[2]]; if (l.startsWith('bestmove')) { on = null; res(); } }; });
+    const tomove = x.fen.split(' ')[1], sign = tomove === x.side ? 1 : -1;
+    const you = score[0] === 'mate' ? `mate ${sign * score[1] > 0 ? 'for you' : 'against you'} in ${Math.abs(score[1])}` : (sign * score[1] / 100).toFixed(2);
+    rows.push(`${x.id.padEnd(14)} ${x.goal.padEnd(8)} you=${x.side} score for you: ${you}`);
+    out.textContent = rows.join('\n') + '\n…';
+  }
+  out.textContent = rows.join('\n') + '\nDONE';
+})();
+</script></body></html>
