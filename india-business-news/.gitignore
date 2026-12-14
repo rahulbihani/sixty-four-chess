@@ -1,0 +1,6 @@
+# Keep only the widget source. The rest is written by the widget checker,
+# and replies.json holds made-up sample headlines used only for testing.
+*
+!.gitignore
+!widget.js
+!widget.json
